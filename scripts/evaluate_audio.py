@@ -16,7 +16,7 @@ Outputs land in ``paper/``:
 
 Example
 -------
-    python3 evaluate_audio.py --sources 40 --per-source 4 --folds 5
+    python3 -m scripts.evaluate_audio --sources 40 --per-source 4 --folds 5
 """
 
 from __future__ import annotations
@@ -30,9 +30,9 @@ from pathlib import Path
 
 import numpy as np
 
-import audio_detect as ad
-import audio_selfsup as asup
-from evaluate import (
+from deepfake_detector.audio import audio_detect as ad
+from deepfake_detector.audio import audio_selfsup as asup
+from scripts.evaluate import (
     FIG_DIR,
     PAPER_DIR,
     compute_metrics,

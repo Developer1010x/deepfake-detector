@@ -20,7 +20,7 @@ generator the shipped ``audio.joblib`` was trained on) and the video pair from
 runs end to end and that the signals move in the expected direction — not
 detection accuracy on real deepfakes, which is what ``evaluate.py`` is for.
 
-    python3 make_demo_media.py
+    python3 -m scripts.make_demo_media
 """
 
 from __future__ import annotations
@@ -36,14 +36,14 @@ import cv2
 import numpy as np
 from PIL import Image
 
-import audio_selfsup as asup
-import selfsup
+from deepfake_detector.audio import audio_selfsup as asup
+from deepfake_detector.image import selfsup
+from deepfake_detector.paths import ROOT
 
-HERE = Path(__file__).resolve().parent
-OUT_DIR = HERE / "samples" / "demo"
+OUT_DIR = ROOT / "samples" / "demo"
 # No personal media is shipped in this repository. Supply the still yourself:
-#     python3 make_demo_media.py --still /path/to/photo.jpg
-DEFAULT_STILL = HERE / "samples" / "real" / "still.jpg"
+#     python3 -m scripts.make_demo_media --still /path/to/photo.jpg
+DEFAULT_STILL = ROOT / "samples" / "real" / "still.jpg"
 
 FPS = 12
 N_FRAMES = 48
@@ -118,7 +118,7 @@ def build_texts(seed: int) -> tuple[str, str, list[str]]:
     human corpus in ``text_selfsup``, and the "AI" view is that prose put through
     the named injection transforms, not text from any language model.
     """
-    import text_selfsup as tsup
+    from deepfake_detector.text import text_selfsup as tsup
 
     sources = tsup.build_sources(window=4)
     # Longest window: the eight text signals saturate on short input, so the demo
@@ -206,7 +206,7 @@ def main() -> int:
     if not source_image.exists():
         print(f"ERROR: no source still at {source_image}.\n"
               f"       This repository ships no personal media. Pass your own:\n"
-              f"         python3 make_demo_media.py --still /path/to/photo.jpg",
+              f"         python3 -m scripts.make_demo_media --still /path/to/photo.jpg",
               file=sys.stderr)
         return 1
     args.out.mkdir(parents=True, exist_ok=True)

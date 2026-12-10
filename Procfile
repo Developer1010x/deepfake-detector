@@ -1,1 +1,1 @@
-web: gunicorn -b 0.0.0.0:$PORT -w 2 -t 120 app:app
+web: gunicorn -b 0.0.0.0:$PORT -w 2 -t 120 deepfake_detector.web.app:app

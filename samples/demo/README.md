@@ -9,7 +9,7 @@ generated.
 Regenerate all six with a still image of your own (the script stops without one):
 
 ```bash
-python3 make_demo_media.py --still /path/to/photo.jpg
+python3 -m scripts.make_demo_media --still /path/to/photo.jpg
 ```
 
 This overwrites the four shipped files.

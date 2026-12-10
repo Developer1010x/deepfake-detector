@@ -30,7 +30,7 @@ file and would dominate the run — they are counted and reported as skipped.
 
 Used by ``cli.py batch``; importable on its own::
 
-    from batch import collect, triage, write_csv
+    from deepfake_detector.batch import collect, triage, write_csv
     rows = triage(collect("evidence/"))
 """
 
@@ -43,8 +43,8 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-import pipeline
-from detector import DEFAULT_WEIGHTS, SIGNAL_NAMES
+from deepfake_detector import pipeline
+from deepfake_detector.image.detector import DEFAULT_WEIGHTS, SIGNAL_NAMES
 
 #: Images decoded and scored per feature-extraction call. Large enough to
 #: amortise the per-call overhead of the deep stream, small enough to bound peak
@@ -105,8 +105,8 @@ def _top_signal(values: dict[str, float], names: tuple[str, ...],
 
 def _image_rows(paths: list[Path], model, watermark: bool, chunk: int,
                 progress=None, done: int = 0, total: int = 0) -> list[dict]:
-    from fusion import deep_matrix, handcrafted_matrix
-    from watermark import inspect as watermark_inspect
+    from deepfake_detector.image.fusion import deep_matrix, handcrafted_matrix
+    from deepfake_detector.watermark import inspect as watermark_inspect
 
     weights = np.asarray(DEFAULT_WEIGHTS, dtype=np.float64)
     n_sig = len(SIGNAL_NAMES)
@@ -175,7 +175,7 @@ def _image_rows(paths: list[Path], model, watermark: bool, chunk: int,
 
 def _audio_rows(paths: list[Path], progress=None, done: int = 0,
                 total: int = 0) -> list[dict]:
-    import audio_detect as ad
+    from deepfake_detector.audio import audio_detect as ad
 
     rows: list[dict] = []
     for p in paths:

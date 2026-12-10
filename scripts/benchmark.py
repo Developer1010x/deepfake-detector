@@ -1,7 +1,7 @@
 """Benchmark the image detector on real photographs against five real generators.
 
-    python3 benchmark.py --download     # about 0.85 GB, once
-    python3 benchmark.py
+    python3 -m scripts.benchmark --download     # about 1.1 GB, once
+    python3 -m scripts.benchmark
 
 The label-free figures in ``paper/`` measure recovery of edits this project
 applied itself. This script measures the thing that matters: real photographs
@@ -42,10 +42,10 @@ from pathlib import Path
 
 import numpy as np
 from PIL import Image
+from deepfake_detector.paths import ROOT
 
-HERE = Path(__file__).resolve().parent
-DATA = HERE / "datasets" / "defactify"
-OUT = HERE / "benchmark"
+DATA = ROOT / "datasets" / "defactify"
+OUT = ROOT / "benchmark"
 
 REPO = "Rajarshi-Roy-research/Defactify_Image_Dataset"
 REVISION = "1c3b714c9691eb6dd11c2c1e92eab1ac29584fa0"
@@ -122,7 +122,7 @@ def trivial_features(img: Image.Image) -> np.ndarray:
 
 def features(raw: list[bytes], how: str, corruption: str = "none") -> dict[str, np.ndarray]:
     """Hand-crafted, deep and trivial features, cached by content."""
-    from fusion import deep_matrix, handcrafted_matrix
+    from deepfake_detector.image.fusion import deep_matrix, handcrafted_matrix
 
     key = hashlib.sha256(f"{how}|{corruption}|{SIZE}|v1".encode())
     for r in raw:
@@ -150,7 +150,7 @@ def features(raw: list[bytes], how: str, corruption: str = "none") -> dict[str, 
 
 
 def fit_fusion(F, y):
-    from fusion import FusionModel
+    from deepfake_detector.image.fusion import FusionModel
 
     m = FusionModel().fit(F["hand"], F["deep"], y)
     return lambda G: m.predict_proba(G["hand"], G["deep"])
@@ -271,7 +271,7 @@ def main() -> int:
     sys.stdout.reconfigure(line_buffering=True)
 
     if args.download:
-        from prepare_datasets import download
+        from scripts.prepare_datasets import download
 
         base = f"https://huggingface.co/datasets/{REPO}/resolve/{REVISION}/data"
         return 0 if all([download(f"{base}/{f}", DATA / f)
@@ -281,7 +281,7 @@ def main() -> int:
         print(f"ERROR: missing {missing}; run with --download first", file=sys.stderr)
         return 1
 
-    import pipeline
+    from deepfake_detector import pipeline
 
     shipped = pipeline.load_model()
     if shipped is None:

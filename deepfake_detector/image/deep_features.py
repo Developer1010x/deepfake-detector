@@ -103,7 +103,7 @@ def _backbone():
     model = resnet18(weights=ResNet18_Weights.IMAGENET1K_V1)
     # Drop the 1000-way classifier; keep everything up to global average pool.
     feature_net = nn.Sequential(*list(model.children())[:-1])  # -> (N, 512, 1, 1)
-    from device import device
+    from deepfake_detector.device import device
 
     feature_net.eval().to(device())
     for p in feature_net.parameters():

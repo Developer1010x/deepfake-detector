@@ -22,8 +22,8 @@ Outputs land in ``paper/``:
 
 Examples
 --------
-    python3 evaluate_text.py
-    python3 evaluate_text.py --folds 5 --per-source 4 --seed 0
+    python3 -m scripts.evaluate_text
+    python3 -m scripts.evaluate_text --folds 5 --per-source 4 --seed 0
 """
 
 from __future__ import annotations
@@ -37,10 +37,11 @@ from pathlib import Path
 
 import numpy as np
 
-import text_detect
-import text_selfsup
+from deepfake_detector.text import text_detect
+from deepfake_detector.text import text_selfsup
+from deepfake_detector.paths import ROOT
 
-PAPER_DIR = Path(__file__).resolve().parent / "paper"
+PAPER_DIR = ROOT / "paper"
 
 
 # --------------------------------------------------------------------------- #

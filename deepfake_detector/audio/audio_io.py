@@ -16,7 +16,7 @@ from pathlib import Path
 
 import numpy as np
 
-from audio_detect import TARGET_SR, load_wav
+from deepfake_detector.audio.audio_detect import TARGET_SR, load_wav
 
 #: WAV is the one container this module reads without shelling out to ffmpeg.
 #: The full list of audio extensions the tool accepts lives in

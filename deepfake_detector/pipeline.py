@@ -33,14 +33,14 @@ from pathlib import Path
 
 from PIL import Image
 
-from detector import SIGNAL_NAMES, detect
-from patterns import all_patterns
+from deepfake_detector.image.detector import SIGNAL_NAMES, detect
+from deepfake_detector.image.patterns import all_patterns
+from deepfake_detector.paths import ROOT
 
 # Anchor every artifact path to the package directory. Using a CWD-relative path
 # here means `cli.py image x.jpg` silently falls back to the classical combiner
 # (and can return the opposite verdict) when run from anywhere but the repo root.
-HERE = Path(__file__).resolve().parent
-MODELS_DIR = HERE / "models"
+MODELS_DIR = ROOT / "models"
 MODEL_PATH = MODELS_DIR / "fusion.joblib"
 
 #: Half-width of the abstention band around the decision boundary. Probabilities
@@ -148,8 +148,8 @@ def load_model(path: str = str(MODEL_PATH)):
         _clear_error(p)
         return None
     try:
-        import deep_features
-        from fusion import FusionModel
+        from deepfake_detector.image import deep_features
+        from deepfake_detector.image.fusion import FusionModel
 
         model = FusionModel.load(p)
         if model.uses_deep and not deep_features.available():
@@ -273,7 +273,7 @@ def analyze_image(img: Image.Image, model_path: str = str(MODEL_PATH),
         "model_warnings": card_warnings(model_path),
     }
     if explain:
-        from explain import explanation_maps
+        from deepfake_detector.image.explain import explanation_maps
 
         out["explanations"] = explanation_maps(img)
     return out
@@ -305,7 +305,7 @@ def analyze_audio(x, sr: int) -> dict:
     the training-free classical forensic combiner."""
     import numpy as np
 
-    import audio_detect as ad
+    from deepfake_detector.audio import audio_detect as ad
 
     scores = ad.all_scores(x, sr)
     classical = float(sum(w * scores[n]
@@ -337,7 +337,7 @@ def analyze_audio(x, sr: int) -> dict:
 
 def analyze_audio_path(path: str | Path) -> dict:
     """Decode an audio file (any ffmpeg-readable format) and analyze it."""
-    from audio_io import load_audio
+    from deepfake_detector.audio.audio_io import load_audio
 
     res = load_audio(path)
     if res is None:
@@ -385,7 +385,7 @@ def analyze_text(text: str) -> dict:
     """
     import numpy as np
 
-    import text_detect as td
+    from deepfake_detector.text import text_detect as td
 
     scores = td.all_scores(text)
     classical = float(sum(w * scores[n]
@@ -423,7 +423,7 @@ def analyze_text(text: str) -> dict:
 def analyze_path(path: str | Path, model_path: str = str(MODEL_PATH),
                  explain: bool = False) -> dict:
     """Full single-image analysis: pixel/learned evidence + watermark fusion."""
-    from watermark import inspect as watermark_inspect
+    from deepfake_detector.watermark import inspect as watermark_inspect
 
     path = Path(path)
     img = Image.open(path)

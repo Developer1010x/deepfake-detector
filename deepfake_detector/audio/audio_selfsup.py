@@ -32,7 +32,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from audio_detect import TARGET_SR, istft, resample, stft
+from deepfake_detector.audio.audio_detect import TARGET_SR, istft, resample, stft
 
 SR = TARGET_SR
 
@@ -255,7 +255,7 @@ def generate(sources: list[tuple[str, np.ndarray]], per_source: int = 4,
 
 
 if __name__ == "__main__":
-    import audio_detect as ad
+    from deepfake_detector.audio import audio_detect as ad
 
     corpus = synth_corpus(6, seed=0)
     samples = generate(corpus, per_source=2, seed=0)

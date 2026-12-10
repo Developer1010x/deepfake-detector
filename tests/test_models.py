@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-import pipeline
+from deepfake_detector import pipeline
 
 ROOT = Path(__file__).resolve().parent.parent
 HEAVY = ("sklearn", "joblib", "torch", "torchvision", "cv2", "flask")
@@ -40,7 +40,7 @@ def test_audio_and_text_answers_come_from_the_learned_model():
 
 
 def test_cli_text_reports_a_broken_model(monkeypatch, capsys):
-    import cli
+    from deepfake_detector import cli
 
     monkeypatch.setattr(pipeline, "load_text_model", lambda: None)
     monkeypatch.setitem(pipeline._LOAD_ERRORS, str(pipeline.TEXT_MODEL_PATH), "boom")
@@ -57,13 +57,13 @@ def test_web_app_defaults_to_loopback(monkeypatch):
     monkeypatch.delenv("HOST", raising=False)
     monkeypatch.delenv("FLASK_DEBUG", raising=False)
     monkeypatch.setattr(flask.Flask, "run", lambda self, **kw: seen.update(kw))
-    runpy.run_path(str(ROOT / "app.py"), run_name="__main__")
+    runpy.run_module("deepfake_detector.web.app", run_name="__main__")
     assert seen["host"] == "127.0.0.1"
     assert seen["debug"] is False
 
 
 def test_healthz_fails_when_a_model_is_broken(monkeypatch):
-    import app
+    from deepfake_detector.web import app
 
     client = app.app.test_client()
     assert client.get("/healthz").status_code == 200
@@ -75,7 +75,7 @@ def test_healthz_fails_when_a_model_is_broken(monkeypatch):
 def test_gpu_requested_but_absent_is_an_error_not_a_silent_cpu_run(monkeypatch):
     import torch
 
-    import device
+    from deepfake_detector import device
 
     monkeypatch.setattr(torch.cuda, "is_available", lambda: False)
     monkeypatch.setenv("DEEPFAKE_DEVICE", "cuda")

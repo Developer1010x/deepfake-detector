@@ -6,7 +6,7 @@ self-supervised pseudo corpus (no labelled AI text) and saves it to
 P(AI); without it they fall back to the training-free classical combiner, which
 ranks well (high AUC) but is poorly calibrated at the 0.5 threshold.
 
-    python3 train_text.py --per-source 6
+    python3 -m scripts.train_text --per-source 6
 """
 
 from __future__ import annotations
@@ -19,11 +19,12 @@ from pathlib import Path
 import joblib
 import numpy as np
 
-import text_detect as td
-import text_selfsup
-from pipeline import CLASSICAL_DEPS, env_versions
+from deepfake_detector.text import text_detect as td
+from deepfake_detector.text import text_selfsup
+from deepfake_detector.pipeline import CLASSICAL_DEPS, env_versions
+from deepfake_detector.paths import ROOT
 
-MODEL_PATH = Path(__file__).resolve().parent / "models" / "text.joblib"
+MODEL_PATH = ROOT / "models" / "text.joblib"
 
 
 def build_model(seed: int):

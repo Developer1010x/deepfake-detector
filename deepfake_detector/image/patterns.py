@@ -21,7 +21,7 @@ from __future__ import annotations
 import numpy as np
 from PIL import Image
 
-from detector import _center_square, _grayscale, fft_score
+from deepfake_detector.image.detector import _center_square, _grayscale, fft_score
 
 
 def _uniform_lbp_codes() -> np.ndarray:

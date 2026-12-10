@@ -6,7 +6,7 @@ much newer generators. The test split is over a hundred GB, so this reads a few
 evenly spaced parquet row groups over HTTP range requests and keeps only a
 lossless 256 px native-pixel centre crop of each image.
 
-    python3 fetch_openfake.py        # writes datasets/openfake/ (git-ignored)
+    python3 -m scripts.fetch_openfake        # writes datasets/openfake/ (git-ignored)
 """
 
 from __future__ import annotations
@@ -19,10 +19,10 @@ import urllib.request
 import pyarrow.parquet as pq
 from PIL import Image
 
-import benchmark as b
+from scripts import benchmark as b
 
 REPO = "ComplexDataLab/OpenFake"
-OUT = b.HERE / "datasets" / "openfake"
+OUT = b.ROOT / "datasets" / "openfake"
 UA = {"User-Agent": "deepfake-detector/1.0 (+dataset fetch)"}
 SHARDS = 13
 

@@ -24,7 +24,7 @@ import io
 import numpy as np
 from PIL import Image, PngImagePlugin
 
-import watermark
+from deepfake_detector import watermark
 
 
 def _photo(rng, size=(160, 160)) -> Image.Image:

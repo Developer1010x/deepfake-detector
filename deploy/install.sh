@@ -20,16 +20,16 @@ command -v ffmpeg >/dev/null || echo "note: ffmpeg not found; only WAV audio wil
 if command -v nvidia-smi >/dev/null; then
   nvidia-smi --query-gpu=name,driver_version,memory.total --format=csv,noheader
   # A GPU that PyTorch cannot see would otherwise mean silently running on CPU.
-  DEEPFAKE_DEVICE=${DEEPFAKE_DEVICE:-cuda} .venv/bin/python device.py
+  DEEPFAKE_DEVICE=${DEEPFAKE_DEVICE:-cuda} .venv/bin/python -m deepfake_detector.device
 else
-  .venv/bin/python device.py
+  .venv/bin/python -m deepfake_detector.device
 fi
 REQUIRE_MODELS=1 .venv/bin/python -m pytest
 
 if [ "${1:-}" = "--service" ]; then
   [ "$(uname)" = Linux ] || { echo "--service needs Linux with systemd" >&2; exit 1; }
   mkdir -p .cache/torch
-  TORCH_HOME="$DIR/.cache/torch" .venv/bin/python -c 'import deep_features as d; d._backbone()'
+  TORCH_HOME="$DIR/.cache/torch" .venv/bin/python -c 'from deepfake_detector.image import deep_features as d; d._backbone()'
   sed -e "s|@DIR@|$DIR|g" -e "s|@USER@|$(id -un)|g" deploy/deepfake-detector.service |
     sudo tee /etc/systemd/system/deepfake-detector.service >/dev/null
   sudo systemctl daemon-reload

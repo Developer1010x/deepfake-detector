@@ -3,7 +3,7 @@
 Order: ``DEEPFAKE_DEVICE`` if set (``cuda``, ``cuda:1``, ``mps``, ``cpu``), else
 NVIDIA CUDA, else Apple MPS, else CPU.
 
-    python3 device.py      # on a new machine: hardware report, parity, throughput
+    python3 -m deepfake_detector.device      # on a new machine: hardware report, parity, throughput
 
 Exits non-zero if the accelerator disagrees with the CPU, so an installer can
 stop rather than serve wrong scores.

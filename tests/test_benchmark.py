@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 from PIL import Image
 
-import benchmark as b
+from scripts import benchmark as b
 
 
 def brute_auc(real, fake):

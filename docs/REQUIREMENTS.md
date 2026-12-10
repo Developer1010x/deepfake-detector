@@ -38,7 +38,7 @@ estimate. It is a research baseline, not a proof of authenticity: see the
 |---|---|---|
 | N1 | Runs without a GPU, and uses an NVIDIA or Apple one if present | CI runs on CPU; `device.py` checks a GPU against the CPU. NVIDIA not yet run |
 | N2 | The signal code needs only NumPy and Pillow | `.github/workflows/ci.yml` installs only those and pytest. A second step blocks the heavy packages outright |
-| N3 | The same input gives the same score from any working directory | Paths resolve from the source tree (`pipeline.HERE`). No test |
+| N3 | The same input gives the same score from any working directory | Paths resolve from the source tree (`paths.ROOT`). No test |
 | N4 | `batch` and single-image analysis agree | `tests/test_batch.py` |
 | N5 | Every file `batch` collects appears in its output, including unreadable ones | `tests/test_batch.py` |
 | N6 | Signal primitives are correct and bounded | `tests/test_dsp.py` |

@@ -5,7 +5,7 @@ self-supervised pseudo corpus (no labelled synthetic speech) and saves it to
 ``models/audio.joblib``. The CLI and web app load this model for the headline
 P(synthetic); without it they fall back to the training-free classical combiner.
 
-    python3 train_audio.py --sources 60 --per-source 5
+    python3 -m scripts.train_audio --sources 60 --per-source 5
 """
 
 from __future__ import annotations
@@ -18,11 +18,12 @@ from pathlib import Path
 import joblib
 import numpy as np
 
-import audio_detect as ad
-import audio_selfsup as asup
-from pipeline import CLASSICAL_DEPS, env_versions
+from deepfake_detector.audio import audio_detect as ad
+from deepfake_detector.audio import audio_selfsup as asup
+from deepfake_detector.pipeline import CLASSICAL_DEPS, env_versions
+from deepfake_detector.paths import ROOT
 
-MODEL_PATH = Path(__file__).resolve().parent / "models" / "audio.joblib"
+MODEL_PATH = ROOT / "models" / "audio.joblib"
 
 
 def build_model(seed: int):

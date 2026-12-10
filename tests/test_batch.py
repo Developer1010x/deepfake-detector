@@ -23,8 +23,8 @@ import wave
 import numpy as np
 from PIL import Image
 
-import batch
-import pipeline
+from deepfake_detector import batch
+from deepfake_detector import pipeline
 
 
 def _image(path, size=96, seed=0):
@@ -125,7 +125,7 @@ def test_the_verdict_matches_the_single_file_pipeline(tmp_path):
 
 
 def test_the_top_signal_is_the_largest_weighted_contribution(tmp_path):
-    from detector import DEFAULT_WEIGHTS, SIGNAL_NAMES
+    from deepfake_detector.image.detector import DEFAULT_WEIGHTS, SIGNAL_NAMES
 
     _image(tmp_path / "a.png", size=128, seed=3)
     row = batch.triage(batch.collect(tmp_path), model=None)[0]

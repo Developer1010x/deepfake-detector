@@ -21,9 +21,9 @@ import numpy as np
 import pytest
 from PIL import Image
 
-import audio_detect as ad
-import detector
-import patterns
+from deepfake_detector.audio import audio_detect as ad
+from deepfake_detector.image import detector
+from deepfake_detector.image import patterns
 
 
 # --------------------------------------------------------------------------- #

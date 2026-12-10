@@ -16,10 +16,10 @@ optimistic. We therefore group on ``PseudoSample.source``.
 
 Examples
 --------
-    python3 fetch_corpus.py --n 160                   # get a real photo corpus
-    python3 train_selfsup.py --patch 0 --per-image 3   # what ships in models/
-    python3 train_selfsup.py --corpus /data/images --per-image 4 --classifier mlp
-    python3 train_selfsup.py --mode handcrafted       # no torch needed
+    python3 -m scripts.fetch_corpus --n 160                   # get a real photo corpus
+    python3 -m scripts.train_selfsup --patch 0 --per-image 3   # what ships in models/
+    python3 -m scripts.train_selfsup --corpus /data/images --per-image 4 --classifier mlp
+    python3 -m scripts.train_selfsup --mode handcrafted       # no torch needed
 """
 
 from __future__ import annotations
@@ -32,12 +32,12 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-import deep_features
-import selfsup
-from fusion import FEATURE_MODES, MODE_FUSION, FusionConfig, FusionModel
-from pipeline import env_versions
+from deepfake_detector.image import deep_features
+from deepfake_detector.image import selfsup
+from deepfake_detector.image.fusion import FEATURE_MODES, MODE_FUSION, FusionConfig, FusionModel
+from deepfake_detector.pipeline import env_versions
+from deepfake_detector.paths import ROOT
 
-HERE = Path(__file__).resolve().parent
 
 
 def default_corpus() -> list[Path]:
@@ -48,10 +48,10 @@ def default_corpus() -> list[Path]:
     model, and it is not good enough - so if a real corpus is present, use it,
     and say which one was chosen either way.
     """
-    corpus = HERE / "corpus"
+    corpus = ROOT / "corpus"
     if corpus.is_dir() and any(corpus.glob("*.jpg")):
         return [corpus]
-    return [HERE / "samples"]
+    return [ROOT / "samples"]
 
 
 def grouped_split(groups: np.ndarray, val_frac: float, seed: int) -> np.ndarray:
@@ -86,7 +86,7 @@ def main() -> int:
     ap.add_argument("--val-frac", type=float, default=0.25)
     ap.add_argument("--limit", type=int, default=None, help="cap corpus size")
     ap.add_argument("--seed", type=int, default=0)
-    ap.add_argument("--out", type=Path, default=HERE / "models" / "fusion.joblib")
+    ap.add_argument("--out", type=Path, default=ROOT / "models" / "fusion.joblib")
     args = ap.parse_args()
     # Line-buffer stdout: this job runs for minutes and its progress is useless
     # if it sits in a 4 KB block buffer until the process exits.
@@ -129,11 +129,11 @@ def main() -> int:
     X_hand = None
     X_deep = None
     if cfg.mode in ("handcrafted", "fusion"):
-        from fusion import handcrafted_matrix
+        from deepfake_detector.image.fusion import handcrafted_matrix
 
         X_hand = handcrafted_matrix(imgs)
     if cfg.mode in ("deep", "fusion"):
-        from fusion import deep_matrix
+        from deepfake_detector.image.fusion import deep_matrix
 
         print("extracting deep features (first run downloads backbone weights)...")
         X_deep = deep_matrix(imgs, spectral=cfg.spectral)

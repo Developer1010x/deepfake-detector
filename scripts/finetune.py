@@ -1,6 +1,6 @@
 """Fine-tune a CNN real-vs-generated detector and evaluate it on ``benchmark.py``'s test set.
 
-    python3 benchmark.py --download && python3 finetune.py
+    python3 -m scripts.benchmark --download && python3 -m scripts.finetune
 
 Where ``fusion.py`` learns from edits this project makes itself, this trains an
 ImageNet ResNet-18 end to end on labelled generated images. Three choices matter:
@@ -32,12 +32,12 @@ import numpy as np
 import torch
 from PIL import Image
 
-import benchmark as b
-from device import device
+from scripts import benchmark as b
+from deepfake_detector.device import device
 
 BATCH, EPOCHS, LR = 64, 5, 3e-4
 N_FAKE = 2000   # generated images per run, split evenly, so every run trains on as many
-WEIGHTS = b.HERE / "models" / "cnn.pt"
+WEIGHTS = b.ROOT / "models" / "cnn.pt"
 _MEAN = torch.tensor([0.485, 0.456, 0.406]).view(1, 3, 1, 1)
 _STD = torch.tensor([0.229, 0.224, 0.225]).view(1, 3, 1, 1)
 

@@ -14,9 +14,9 @@ All four advertised modalities are reachable from the browser, not just two:
 ``/?demo=alpha-dog`` reproduces any README screenshot from a URL.
 
 Run locally:
-    python3 app.py                          # dev server on :5000
-    PORT=8080 python3 app.py                # different port
-    FLASK_DEBUG=1 python3 app.py            # Werkzeug debugger, loopback only
+    python3 -m deepfake_detector.web.app                          # dev server on :5000
+    PORT=8080 python3 -m deepfake_detector.web.app                # different port
+    FLASK_DEBUG=1 python3 -m deepfake_detector.web.app            # Werkzeug debugger, loopback only
 
 Run for hosting:
     gunicorn -b 0.0.0.0:8000 -w 2 -t 120 app:app
@@ -44,16 +44,17 @@ try:
 except ImportError:
     pass
 
-import pipeline
-from detector import DEFAULT_WEIGHTS, SIGNAL_NAMES
-from pipeline import (
+from deepfake_detector import pipeline
+from deepfake_detector.image.detector import DEFAULT_WEIGHTS, SIGNAL_NAMES
+from deepfake_detector.pipeline import (
     analyze_audio_path,
     analyze_image,
     analyze_path,
     analyze_text,
     model_info,
 )
-from watermark import inspect as watermark_inspect
+from deepfake_detector.watermark import inspect as watermark_inspect
+from deepfake_detector.paths import ROOT
 
 # The supported-format lists live in pipeline.py (with leading dots) so the CLI,
 # the batch triage and this upload allowlist cannot drift apart. Werkzeug hands
@@ -69,8 +70,7 @@ MAX_FRAMES = 24                 # cap frames analyzed per video for responsivene
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = MAX_BYTES
 
-HERE = Path(__file__).resolve().parent
-SAMPLES_DIR = HERE / "samples"
+SAMPLES_DIR = ROOT / "samples"
 
 
 def _build_sample_catalog() -> dict[str, dict]:
@@ -138,7 +138,7 @@ def analyze_image_file(tmp_path: str, original_name: str,
 
 
 def analyze_audio_file(tmp_path: str, original_name: str) -> dict:
-    from audio_detect import SIGNAL_NAMES as A_SIGNALS
+    from deepfake_detector.audio.audio_detect import SIGNAL_NAMES as A_SIGNALS
 
     res = analyze_audio_path(tmp_path)
     if "error" in res:
@@ -205,8 +205,8 @@ def analyze_video_file(tmp_path: str, original_name: str) -> dict:
     tstd = aggregate["prob_synthetic"]["std"]
 
     # Audio-track forensic analysis (synthetic-voice cue), fused with the visual.
-    from audio_io import extract_audio_from_video
-    from pipeline import analyze_audio as analyze_audio_wave
+    from deepfake_detector.audio.audio_io import extract_audio_from_video
+    from deepfake_detector.pipeline import analyze_audio as analyze_audio_wave
 
     audio = None
     a = extract_audio_from_video(tmp_path)
@@ -258,8 +258,8 @@ def analyze_video_file(tmp_path: str, original_name: str) -> dict:
 
 @app.route("/")
 def index():
-    from audio_detect import SIGNAL_NAMES as A_SIGNALS
-    from text_detect import SIGNAL_NAMES as T_SIGNALS
+    from deepfake_detector.audio.audio_detect import SIGNAL_NAMES as A_SIGNALS
+    from deepfake_detector.text.text_detect import SIGNAL_NAMES as T_SIGNALS
 
     return render_template(
         "index.html",

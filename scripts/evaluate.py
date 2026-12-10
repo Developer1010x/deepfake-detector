@@ -29,9 +29,9 @@ Outputs land in ``paper/``:
 
 Examples
 --------
-    python3 fetch_corpus.py --n 160                   # a real photographic corpus
-    python3 evaluate.py --folds 5 --per-image 2       # what produced the figures
-    python3 evaluate.py --real data/real --fake data/fake   # + external test
+    python3 -m scripts.fetch_corpus --n 160                   # a real photographic corpus
+    python3 -m scripts.evaluate --folds 5 --per-image 2       # what produced the figures
+    python3 -m scripts.evaluate --real data/real --fake data/fake   # + external test
 
 ``--patch`` defaults to *off* for corpora of 50+ images. Patching a 160-photo
 corpus into 128px tiles yields 15,360 pseudo-samples and hours of feature
@@ -50,10 +50,10 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-import deep_features
-import selfsup
-from detector import DEFAULT_WEIGHTS, SIGNAL_NAMES, detect
-from fusion import (
+from deepfake_detector.image import deep_features
+from deepfake_detector.image import selfsup
+from deepfake_detector.image.detector import DEFAULT_WEIGHTS, SIGNAL_NAMES, detect
+from deepfake_detector.image.fusion import (
     MODE_DEEP,
     MODE_FUSION,
     MODE_HANDCRAFTED,
@@ -66,9 +66,9 @@ from fusion import (
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
+from deepfake_detector.paths import ROOT
 
-HERE = Path(__file__).resolve().parent
-PAPER_DIR = HERE / "paper"
+PAPER_DIR = ROOT / "paper"
 
 #: A corpus at least this large already has plenty of independent sources.
 #: Patching it as well multiplies the sample count by ~48 (a 160-photo corpus
@@ -89,10 +89,10 @@ def default_corpus() -> list[Path]:
     model, and it is not good enough - so if a real corpus is present, use it,
     and say which one was chosen either way.
     """
-    corpus = HERE / "corpus"
+    corpus = ROOT / "corpus"
     if corpus.is_dir() and any(corpus.glob("*.jpg")):
         return [corpus]
-    return [HERE / "samples"]
+    return [ROOT / "samples"]
 
 
 FIG_DIR = PAPER_DIR / "figures"

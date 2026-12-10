@@ -49,7 +49,10 @@ jobs:
                   return None
 
           sys.meta_path.insert(0, Block())
-          import audio_detect, detector, patterns, text_detect, watermark  # noqa: F401
+          from deepfake_detector import watermark  # noqa: F401
+          from deepfake_detector.audio import audio_detect  # noqa: F401
+          from deepfake_detector.image import detector, patterns  # noqa: F401
+          from deepfake_detector.text import text_detect  # noqa: F401
           print("classical path imports with numpy + pillow only")
           PY
 

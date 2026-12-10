@@ -13,7 +13,7 @@ Environment=TORCH_HOME=@DIR@/.cache/torch
 # Loopback only: the app has no login, so put a TLS reverse proxy with
 # authentication in front. One worker, because each holds its own model copy in
 # GPU memory. No --preload: CUDA cannot be used after a fork.
-ExecStart=@DIR@/.venv/bin/gunicorn -b 127.0.0.1:8000 -w 1 --threads 4 -t 120 app:app
+ExecStart=@DIR@/.venv/bin/gunicorn -b 127.0.0.1:8000 -w 1 --threads 4 -t 120 deepfake_detector.web.app:app
 Restart=on-failure
 RestartSec=3
 NoNewPrivileges=true
