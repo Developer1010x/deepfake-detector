@@ -12,16 +12,33 @@ One method is instantiated per modality:
                       -> calibrated classifier, leave-source-out cross-validation
 
 No labelled deepfakes are needed. The system manufactures its own supervision from
-any unlabelled corpus, so it targets transferable artifact families rather than
-memorising one generator's fingerprint. Every score maps to a named, physically
-motivated phenomenon, so each verdict can be explained rather than asserted.
+an unlabelled corpus, with the aim of targeting artefact families rather than one
+generator's fingerprint. The hand-crafted signals are named, physically motivated
+measurements that are shown beside each result. They only partly explain a verdict:
+the image model also uses 64 principal components of frozen, ImageNet-pretrained
+ResNet-18 features, which have no such names.
+
+> **Do not rely on this to decide whether a real file is fake.** Most figures below
+> measure how well the models separate edits that this code applied itself. The one
+> committed external image test scored **0.329 AUC, worse than chance**. Audio has
+> never been tested on recorded speech, and video has not been evaluated at all.
+> See [Results](#results).
 
 ## Install
 
-    python3 -m venv .venv && source .venv/bin/activate
-    pip install -r requirements.txt
-    # ffmpeg is needed only for non-WAV audio and for video audio tracks:
+    python3 -m venv .venv && source .venv/bin/activate     # Python 3.11 or newer
+    pip install -r requirements.txt "scikit-learn==1.8.0"
+    # ffmpeg is needed for non-WAV audio, video audio tracks and muxing demo clips:
     #   sudo apt-get install ffmpeg
+
+The scikit-learn pin matters. `requirements.txt` does not pin versions, the shipped
+models were saved with scikit-learn 1.8.0, and under 1.10.0 none of the three loads.
+The tool then falls back to the fixed-weight combiners, and `cli.py text` does so
+without any warning. scikit-learn 1.8.0 needs Python 3.11 or newer.
+
+The first image analysis with the learned model downloads about 45 MB of ResNet-18
+weights. With `DEEPFAKE_OFFLINE=1` and no cached weights, the fixed-weight
+combiner is used instead.
 
 ## Use
 
@@ -32,44 +49,89 @@ motivated phenomenon, so each verdict can be explained rather than asserted.
     python3 cli.py watermark samples/fake/alpha-dog.jpg
 
     python3 cli.py image samples/fake/cat-astronaut.jpeg --explain /tmp/maps
-    python3 batch.py DIR --csv ranked.csv        # rank a folder of unlabelled media
-    python3 app.py                               # web UI + JSON API on :5000
+    python3 cli.py batch DIR --csv ranked.csv    # rank a folder of images and audio
+    HOST=127.0.0.1 python3 app.py                # web UI + JSON API on :5000
+
+`clip.mp4` stands for a video of your own. The web app has no authentication, and
+without `HOST` it listens on all network interfaces. Do not set `FLASK_DEBUG=1`
+together with a non-loopback `HOST`: that exposes the interactive debugger.
 
 ## How it works
 
 | Modality | Signals | Self-supervision | Eval |
 |---|---|---|---|
-| Image | `detector.py` (7 statistics), `patterns.py`, `deep_features.py`, fused by `fusion.py` | `selfsup.py`, 5 artifact families | `evaluate.py` |
+| Image | `detector.py` (7 statistics), `patterns.py`, `deep_features.py`, fused by `fusion.py` | `selfsup.py`, 5 artefact families | `evaluate.py` |
 | Audio | `audio_detect.py`, 8 voice-forensic signals | `audio_selfsup.py`: griffin-lim phase, mel over-smoothing, band-limit, harmonic comb, noise gate | `evaluate_audio.py` |
-| Text | `text_detect.py`, 8 LLM signals | `text_selfsup.py`: flattened burstiness, injected repetition, lexical smoothing | `evaluate_text.py` |
-| Video | per-frame image fusion + temporal instability + the separately scored audio track | inherited | inherited |
+| Text | `text_detect.py`, 8 LLM signals | `text_selfsup.py`: flattened burstiness, injected repetition, injected boilerplate, lexical smoothing, regularised punctuation | `evaluate_text.py` |
+| Video | per-frame image fusion + temporal instability + the separately scored audio track | inherited | none |
 
-Each track ships a model card at `models/*.meta.json` recording the corpus it was
-fitted on, its sample counts and the library versions that pickled it. `pipeline`
-re-checks those versions on load and reports a mismatch rather than silently
-degrading. A present-but-unloadable artifact is reported as an error with the real
-exception, never as "no trained model".
+Each trained model has a card at `models/*.meta.json` recording what it was fitted
+on, its sample counts and the library versions that pickled it. `pipeline` compares
+those versions on load for the image and audio models, not for the text model. A
+model that is present but cannot be loaded is reported with the real exception by
+the image and audio commands, `batch` (image model only) and the web app;
+`cli.py text` does not report it.
 
-**Abstention is deliberate.** Near p = 0.5 the detector returns
-`inconclusive - insufficient evidence` instead of committing. A calibrated
-classifier at p = 0.49 is saying it cannot separate the classes for this input,
-and saying so is the difference between a forensic instrument and a coin flip.
+**Abstention is deliberate.** For single images, audio and text, and in `batch`, a
+probability less than 0.12 from 0.5 is reported as
+`inconclusive - insufficient evidence`. A provenance marker in a file's metadata
+overrides this for images. Video verdicts, in both the CLI and the web app, never
+abstain, and only the web app applies the provenance override to video.
 
 ## Results
 
-Per-modality leave-source-out numbers, the figures behind them and the exact
-commands are in `paper/`:
+| What was measured | AUC | Accuracy | What it means |
+|---|---|---|---|
+| Image, cross-validation on pseudo-samples | 0.864 | 0.797 | Self-applied edits on 128 px tiles of 160 photographs. Not the shipped model |
+| Image, shipped model, 30 held-out photographs and 30 pseudo-fakes | 0.717 | 0.667 | 30% of real photographs called synthetic (`models/fusion.meta.json`) |
+| Image, external labelled set, 300 real and 300 fake | **0.329** | **0.492** | 299 of the 300 real images called synthetic |
+| Audio, cross-validation on pseudo-samples | 0.957 | 0.909 | 40 procedurally generated utterances. No recorded or cloned speech |
+| Text, cross-validation on pseudo-samples | 0.760 | 0.724 | 20 paragraphs of seed prose |
+| Text, HC3 human against ChatGPT, 300 each | 0.825 | 0.725 | 160 of the 300 human answers called AI-generated |
+| Video | not evaluated | not evaluated | |
+
+Accuracy is at a threshold of 0.5, without abstention. How to read these:
+
+- **The cross-validation figures are not deepfake detection rates.** The "fakes" are
+  made by the same transforms the model learns from.
+- **Image and text folds are not fully independent.** Folds are grouped by image tile
+  and by two-sentence window, so tiles of one photograph, or windows of one
+  paragraph, can be in both training and test. These figures are probably optimistic.
+- **The external image result is a failure to transfer.** The result file does not
+  name the test set; its size matches the CIFAKE default of `prepare_datasets.py`.
+  The model tested was refitted on the tiles, so it is not the shipped one.
+- **The HC3 model was also refitted by the evaluation script** and is not the shipped
+  `text.joblib`. The fixed-weight combiner ranked HC3 better (AUC 0.960) but found
+  only 25% of the AI answers at 0.5.
+- **Some edits are largely missed.** Recall is 0.43 for double JPEG (image) and
+  0.45 to 0.48 for three of the five text edits.
+- **The fixed-weight fallbacks are weak.** On the pseudo-samples their AUC is 0.457
+  (image), 0.455 (audio) and 0.663 (text), so the image and audio ones are below chance.
+
+Full tables are in `paper/`:
 
 - `paper/results.md`, `paper/results.json` — image
 - `paper/results_audio.md`, `paper/results_audio.json` — audio
 - `paper/results_text.md`, `paper/results_text.json` — text
-- `paper/figures/` — ROC, PR, calibration, confusion, per-artifact
+- `paper/figures/` — ROC, PR, calibration, confusion, per-artefact
 
-Regenerate:
+Regenerate (these **overwrite** `paper/`):
 
-    python3 evaluate.py            # self-supervised metrics + figures
+    python3 fetch_corpus.py --n 160       # downloads the photograph corpus
+    python3 prepare_datasets.py           # downloads CIFAKE and HC3
+    python3 evaluate.py --patch 128 --real datasets/cifake/real --fake datasets/cifake/fake
     python3 evaluate_audio.py
-    python3 evaluate_text.py
+    python3 evaluate_text.py --real datasets/hc3/human --fake datasets/hc3/ai
+
+The image command is inferred from the sample counts in `paper/results.json`. The
+audio tables and the text cross-validation tables reproduce exactly with
+scikit-learn 1.8.0; the image and HC3 figures have not been re-run for this README.
+
+To retrain the shipped models (these overwrite `models/`):
+
+    python3 train_selfsup.py --patch 0 --per-image 3    # after fetch_corpus.py
+    python3 train_audio.py
+    python3 train_text.py --per-source 8
 
 ## Sample media
 
@@ -82,34 +144,46 @@ still you supply:
 
     python3 make_demo_media.py --still /path/to/photo.jpg
 
+On the three images in `samples/fake/` the shipped model gives:
+`alpha-dog.jpg` 0.709 (possibly AI-generated), `cat-astronaut.jpeg` 0.607
+(inconclusive) and `portrait.jpeg` 0.316 (likely real, a miss).
+
 ## Honest limitations
 
-- **Modern diffusion models** (anti-aliased upsamplers, JPEG augmentation, spectral
-  regularisation, most 2024+ models) deliberately suppress the spectral fingerprints
-  the FFT signal looks for. `samples/fake/portrait.jpeg` is exactly this case and the
-  shipped model scores it 0.316, i.e. wrong. It is kept in the repository rather than
-  quietly removed.
-- **CIFAKE is close to chance: 0.553 AUC, measured.** At 32x32 the radial spectrum has
-  about 16 usable bins and the tiled fields collapse to a single block. The command
-  that produces the number is documented precisely because the number is unflattering.
-- **JPEG round-trips destroy signal.** Screenshots, re-saves and messaging-app
-  re-encoding make every signal noisier.
-- **Adversarial post-processing** (slight noise, low-pass, a quality-75 JPEG cycle) can
-  drop the scores. A non-learning detector has no defence.
+- **Generalisation to real generators is unproven**, and the external image test
+  above points against it. `samples/fake/portrait.jpeg` is a known miss, kept in the
+  repository rather than quietly removed.
+- **Small images lose information.** At 32x32, the size of CIFAKE, the block
+  heterogeneity check cannot be computed at all.
+- **Re-encoding and post-processing** (screenshots, messaging apps, noise, low-pass,
+  JPEG) are likely to weaken the signals. Robustness to them has not been measured.
 - **The audio corpus is procedural for both classes.** `models/audio.joblib` has never
-  heard a human voice, and it under-detects `noise_gate`-only fakes (P ~ 0.29, measured).
-- **Thresholds are calibrated, not absolute.** Validate on a labelled benchmark
-  (`evaluate.py --real DIR --fake DIR`) before trusting this anywhere that matters.
+  heard a human voice. A demo utterance altered by `noise_gate` alone scores about
+  0.28, so it is missed.
+- **Probabilities are calibrated on pseudo-samples only**, not on real-world data.
+  Validate on a labelled benchmark before trusting this anywhere that matters.
+- **HEIC/HEIF works only in the web app**; `cli.py` does not register the decoder.
+- **Model files are Python pickles.** Loading one can run arbitrary code, so only use
+  `models/*.joblib` files that you trust.
 
-What this is: a reproducible, explainable baseline for understanding how generators
-differ from cameras, cloned voices and human writing at the signal level. What it is
-not: a production authenticity guarantee, or a court-admissible verdict.
+What this is: a readable baseline for studying forensic signals and label-free
+training. What it is not: a production authenticity guarantee, or a court-admissible
+verdict.
+
+## Documentation
+
+- [Requirements](docs/REQUIREMENTS.md)
+- [Design](docs/DESIGN.md)
 
 ## Tests
 
     python3 -m pytest -q
 
-## License
+57 tests (DSP primitives, explanation maps, watermark scan, batch triage). All pass
+with only NumPy, Pillow and pytest installed. They do not check that the shipped
+models load, or measure accuracy.
+
+## Licence
 
 MIT. See `LICENSE`.
 
