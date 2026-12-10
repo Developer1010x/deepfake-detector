@@ -208,7 +208,11 @@ def analyze_text(path: Path) -> int:
     print(f"{label}  ({len(text.split())} words)")
     for name in T_SIGNALS:
         print(f"  {name:20s}: {res['signals'][name]:.3f}")
-    print(f"  P(AI-generated): {res['prob_ai']:.3f}")
+    if res.get("model_error"):
+        print(f"  ERROR: models/text.joblib could not be used:\n"
+              f"         {res['model_error']}", file=sys.stderr)
+        print("  (falling back to the classical combiner)")
+    print(f"  P(AI-generated): {res['prob_ai']:.3f}  [{res['decision_source']}]")
     print(f"  => {res['final_verdict']}  (confidence: {res['final_confidence']})")
     return 0
 

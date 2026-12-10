@@ -352,6 +352,17 @@ def analyze():
 MIN_TEXT_WORDS = 25
 
 
+@app.route("/healthz")
+def healthz():
+    """200 only if every shipped model loads, so a supervisor can tell a working
+    server from one answering with the weak fixed-weight fallback."""
+    models = {"image": pipeline.load_model(), "audio": pipeline.load_audio_model(),
+              "text": pipeline.load_text_model()}
+    ok = all(m is not None for m in models.values())
+    return jsonify({"ok": ok, "models": {k: m is not None for k, m in models.items()}}), (
+        200 if ok else 503)
+
+
 @app.route("/analyze_text", methods=["POST"])
 def analyze_text_route():
     data = request.get_json(silent=True) or request.form
@@ -376,7 +387,8 @@ if __name__ == "__main__":
     port = int(os.environ.get("PORT", 5000))
     # The Werkzeug interactive debugger is remote code execution for anyone who
     # can reach the port, so it is opt-in (FLASK_DEBUG=1) and, when enabled,
-    # bound to loopback only. Default: off, and bound to 0.0.0.0 for LAN demos.
+    # bound to loopback only. Default: off. There is no authentication, so the
+    # server is loopback-only unless HOST says otherwise.
     debug = os.environ.get("FLASK_DEBUG", "").lower() in ("1", "true", "yes")
-    host = os.environ.get("HOST", "127.0.0.1" if debug else "0.0.0.0")
+    host = os.environ.get("HOST", "127.0.0.1")
     app.run(host=host, port=port, debug=debug)

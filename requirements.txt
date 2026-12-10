@@ -12,7 +12,9 @@ pillow-avif-plugin
 #   pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
 torch
 torchvision
-scikit-learn
+# Pinned: models/*.joblib are scikit-learn 1.8.0 pickles and do not load under 1.10.
+# Needs Python 3.11+. tests/test_models.py fails if this stops matching.
+scikit-learn==1.8.0
 joblib
 matplotlib
 

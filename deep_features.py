@@ -103,7 +103,9 @@ def _backbone():
     model = resnet18(weights=ResNet18_Weights.IMAGENET1K_V1)
     # Drop the 1000-way classifier; keep everything up to global average pool.
     feature_net = nn.Sequential(*list(model.children())[:-1])  # -> (N, 512, 1, 1)
-    feature_net.eval()
+    from device import device
+
+    feature_net.eval().to(device())
     for p in feature_net.parameters():
         p.requires_grad_(False)
     torch.set_num_threads(max(1, (torch.get_num_threads() or 1)))
@@ -172,15 +174,16 @@ def embeddings(imgs: list[Image.Image], spectral: bool = True, batch_size: int =
     import torch
 
     net = _backbone()
+    dev = next(net.parameters()).device
     out: list[np.ndarray] = []
     with _lock, torch.no_grad():
         for start in range(0, len(imgs), batch_size):
             chunk = imgs[start : start + batch_size]
             spatial_batch = np.stack([_normalise(_to_input_array(im)) for im in chunk])
-            feats = [net(torch.from_numpy(spatial_batch)).reshape(len(chunk), -1).numpy()]
+            feats = [net(torch.from_numpy(spatial_batch).to(dev)).reshape(len(chunk), -1).cpu().numpy()]
             if spectral:
                 spec_batch = np.stack([_normalise(_spectral_image(im)) for im in chunk])
-                feats.append(net(torch.from_numpy(spec_batch)).reshape(len(chunk), -1).numpy())
+                feats.append(net(torch.from_numpy(spec_batch).to(dev)).reshape(len(chunk), -1).cpu().numpy())
             out.append(np.concatenate(feats, axis=1).astype(np.float32))
     return np.concatenate(out, axis=0)
 

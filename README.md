@@ -27,14 +27,19 @@ ResNet-18 features, which have no such names.
 ## Install
 
     python3 -m venv .venv && source .venv/bin/activate     # Python 3.11 or newer
-    pip install -r requirements.txt "scikit-learn==1.8.0"
+    pip install -r requirements.txt
     # ffmpeg is needed for non-WAV audio, video audio tracks and muxing demo clips:
     #   sudo apt-get install ffmpeg
 
-The scikit-learn pin matters. `requirements.txt` does not pin versions, the shipped
-models were saved with scikit-learn 1.8.0, and under 1.10.0 none of the three loads.
-The tool then falls back to the fixed-weight combiners, and `cli.py text` does so
-without any warning. scikit-learn 1.8.0 needs Python 3.11 or newer.
+`requirements.txt` pins scikit-learn 1.8.0, which the shipped models were saved with.
+Under 1.10.0 none of the three loads and the tool falls back, with an error message,
+to the much weaker fixed-weight combiners. CI checks that the models load.
+
+**Bare metal and GPUs.** `deploy/install.sh` does the above without containers, checks
+the hardware and runs the tests; `--service` adds a systemd service on Linux. The
+device is chosen automatically: NVIDIA CUDA, then Apple MPS, then CPU, or set
+`DEEPFAKE_DEVICE`. `python3 device.py` checks a GPU against the CPU. Tested on an
+Apple M4; the NVIDIA and systemd paths have not been run yet.
 
 The first image analysis with the learned model downloads about 45 MB of ResNet-18
 weights. With `DEEPFAKE_OFFLINE=1` and no cached weights, the fixed-weight
@@ -50,10 +55,10 @@ combiner is used instead.
 
     python3 cli.py image samples/fake/cat-astronaut.jpeg --explain /tmp/maps
     python3 cli.py batch DIR --csv ranked.csv    # rank a folder of images and audio
-    HOST=127.0.0.1 python3 app.py                # web UI + JSON API on :5000
+    python3 app.py                               # web UI + JSON API on :5000
 
-`clip.mp4` stands for a video of your own. The web app has no authentication, and
-without `HOST` it listens on all network interfaces. Do not set `FLASK_DEBUG=1`
+`clip.mp4` stands for a video of your own. The web app has no authentication, so
+it listens on 127.0.0.1 unless `HOST` is set. Do not set `FLASK_DEBUG=1`
 together with a non-loopback `HOST`: that exposes the interactive debugger.
 
 ## How it works
@@ -67,10 +72,9 @@ together with a non-loopback `HOST`: that exposes the interactive debugger.
 
 Each trained model has a card at `models/*.meta.json` recording what it was fitted
 on, its sample counts and the library versions that pickled it. `pipeline` compares
-those versions on load for the image and audio models, not for the text model. A
-model that is present but cannot be loaded is reported with the real exception by
-the image and audio commands, `batch` (image model only) and the web app;
-`cli.py text` does not report it.
+those versions on load. A model that is present but cannot be loaded is reported with
+the real exception by the image, audio and text commands, `batch` (image model only)
+and the web app.
 
 **Abstention is deliberate.** For single images, audio and text, and in `batch`, a
 probability less than 0.12 from 0.5 is reported as
@@ -179,9 +183,9 @@ verdict.
 
     python3 -m pytest -q
 
-57 tests (DSP primitives, explanation maps, watermark scan, batch triage). All pass
-with only NumPy, Pillow and pytest installed. They do not check that the shipped
-models load, or measure accuracy.
+Covers the DSP primitives, explanation maps, watermark scan, batch triage, model
+loading, the web app defaults and the benchmark's metrics. With only NumPy, Pillow and
+pytest installed, the model tests skip; set `REQUIRE_MODELS=1` to make them mandatory.
 
 ## Licence
 

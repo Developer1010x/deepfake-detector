@@ -373,6 +373,7 @@ def load_text_model(path: str = str(TEXT_MODEL_PATH)):
         _record_error(p, exc)
         return None
     _clear_error(p)
+    _CARD_WARNINGS[str(p)] = _check_env(_read_card(p))
     return bundle
 
 
