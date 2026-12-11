@@ -31,6 +31,7 @@ estimate. It is a research baseline, not a proof of authenticity: see the
 | F9 | offer a web UI and JSON API | `app.py`, `templates/index.html` |
 | F10 | train models from unlabelled or generated data | `train_selfsup.py`, `train_audio.py`, `train_text.py` |
 | F11 | evaluate with grouped cross-validation and optional labelled sets | `evaluate.py`, `evaluate_audio.py`, `evaluate_text.py` |
+| F12 | score each face in an image for forgery, separately from the verdict | `face.py`, `cli.py` (`face`) |
 
 ## Non-functional requirements
 

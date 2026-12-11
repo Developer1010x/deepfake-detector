@@ -37,6 +37,7 @@ Used by ``cli.py batch``; importable on its own::
 from __future__ import annotations
 
 import csv
+import json
 import sys
 from pathlib import Path
 
@@ -245,6 +246,13 @@ def write_csv(rows: list[dict], dest: str | Path) -> None:
         w = csv.DictWriter(fh, fieldnames=list(CSV_COLUMNS))
         w.writeheader()
         w.writerows(rows)
+
+
+def write_json(rows: list[dict], dest: str | Path) -> None:
+    """Write the ranked table as a JSON list, best-ranked first."""
+    dest = Path(dest)
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    dest.write_text(json.dumps(rows, indent=2) + "\n")
 
 
 def _short(path: str, width: int) -> str:

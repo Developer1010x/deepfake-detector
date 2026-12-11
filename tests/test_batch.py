@@ -178,3 +178,11 @@ def test_format_table_shows_the_header_and_honours_top(tmp_path):
     assert "P(syn)" in text and "verdict" in text
     body = text.splitlines()[2:]
     assert len(body) == 2
+
+
+def test_json_export_keeps_every_row(tmp_path):
+    import json
+
+    rows = [{"path": "a.jpg", "prob_synthetic": 0.9}, {"path": "b.jpg", "error": "unreadable"}]
+    batch.write_json(rows, tmp_path / "out" / "ranked.json")
+    assert json.loads((tmp_path / "out" / "ranked.json").read_text()) == rows

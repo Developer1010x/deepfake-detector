@@ -44,8 +44,9 @@ video sound and for audio that is not WAV.
 | A voice recording | `audio clip.wav` |
 | A video, every 12th frame | `video clip.mp4 --every 12` |
 | Text, from a file or `-` for standard input | `text essay.txt` |
+| Faces in an image, for forgery (experimental) | `face photo.jpg` |
 | AI tags in a file's metadata | `watermark photo.jpg` |
-| A folder of images and audio, ranked | `batch DIR --csv ranked.csv` |
+| A folder of images and audio, ranked | `batch DIR --csv ranked.csv`, or `--json ranked.json` |
 
 ## Reading a result
 
@@ -126,6 +127,11 @@ only in part.
 | **Text** | 8 signals, including sentences of similar length, repeated phrases, narrow vocabulary and stock connectives | Evened-out sentences, repetition, boilerplate, simpler words, regular punctuation |
 | **Video** | Each frame scored as an image, how much that score jumps around, and the sound track | None of its own |
 
+**Faces (experimental).** The `face` command finds each face and scores it with
+MesoInception-4, a published network trained in 2018 to spot Face2Face expression swaps.
+It comes from [MesoNet](https://github.com/DariusAf/MesoNet) and was not trained here, so
+it never changes the main verdict.
+
 Every signal is written from scratch in NumPy (text uses only the standard library), and
 the image and audio maths has property tests in `tests/test_dsp.py`.
 
@@ -142,6 +148,7 @@ perfect, 0.5 is guessing, below 0.5 is backwards.
 | Audio, cross-validation on pseudo-samples | 0.957 | 0.909 | 40 procedurally generated utterances. No recorded or cloned speech |
 | Text, cross-validation on pseudo-samples | 0.760 | 0.724 | 20 paragraphs of seed prose |
 | Text, HC3 human against ChatGPT, 300 each | 0.825 | 0.725 | 160 of the 300 human answers called AI-generated |
+| Faces, 1,000 real and 1,000 forged | 0.556 | 0.537 | Barely above guessing on forgeries unlike its training data (`benchmark/face.json`) |
 | Video | not evaluated | not evaluated | |
 
 Accuracy is at a threshold of 0.5, without abstention. How to read these:
@@ -195,7 +202,7 @@ deepfake_detector/        the detector itself
 ├── batch.py              ranks a folder
 ├── watermark.py          reads AI tags and metadata
 ├── device.py             picks NVIDIA, Apple or CPU
-├── image/                signals, heat maps, ResNet features, fusion model
+├── image/                signals, heat maps, ResNet features, fusion model, faces
 ├── audio/                voice signals and audio loading
 ├── text/                 writing-style signals
 └── web/                  web page and JSON API
@@ -275,7 +282,8 @@ skipped; `REQUIRE_MODELS=1` makes them mandatory, as in CI.
 
 ## Licence
 
-MIT. See `LICENSE`.
+MIT. See `LICENSE`. Two bundled models are other people's work under their own licences:
+MesoInception-4 (Apache-2.0) and the YuNet face finder (MIT). See `models/licenses/`.
 
 ---
 

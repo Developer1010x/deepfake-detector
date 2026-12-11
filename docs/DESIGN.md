@@ -34,6 +34,7 @@ above 0.5 flags the clip). It does not abstain.
 |---|---|
 | `detector.py`, `patterns.py` | Seven image signals and three pattern checks |
 | `deep_features.py` | Frozen ResNet-18 embeddings of the image and its spectrum |
+| `face.py` | Face finding and a third-party face-forgery score, outside the verdict |
 | `audio_detect.py`, `text_detect.py` | Eight signals each, and fixed-weight combiners |
 | `selfsup.py`, `audio_selfsup.py`, `text_selfsup.py` | Build the pseudo-labelled training data |
 | `fusion.py` | Image feature assembly, PCA, classifier and calibration |

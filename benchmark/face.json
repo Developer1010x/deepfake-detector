@@ -1,0 +1,12 @@
+{
+  "dataset": "JamieWithofs/Deepfake-and-real-images",
+  "revision": "6a492449fba897ccf8460731d618dded5b5e9c4d",
+  "n_per_class": 1000,
+  "auc": [
+    0.5555,
+    0.53,
+    0.5795
+  ],
+  "false_alarms_at_0.5": 0.233,
+  "detected_at_0.5": 0.308
+}
