@@ -7,9 +7,8 @@ ImageNet ResNet-18 end to end on labelled generated images. Three choices matter
 
   * Crops are taken from native pixels, never from a whole image resized to the
     network input: resizing averages away the traces being looked for.
-  * Training crops are randomly rescaled and re-compressed. Without that a
-    network can key on compression history and fail on any re-saved file;
-    ``--no-augment`` measures how much this buys.
+  * Training crops are randomly rescaled and re-compressed. Whether that helps is
+    measured, not assumed: every seed is also trained without it.
   * Epoch count and learning rate are fixed up front and the final epoch is
     always used, so the test set never selects a model.
 

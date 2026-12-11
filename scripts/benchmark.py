@@ -11,8 +11,9 @@ public Defactify dataset pinned to one revision.
 What it compares, all on the same test images:
 
   label-free (shipped)  models/fusion.joblib, never shown a generated image
-  supervised            the same features and classifier, fitted on labels, so
-                        the only thing that changes is the supervision
+  supervised            the same features and classifier, fitted on labels. Its
+                        training photographs, image size and sample count differ
+                        from the shipped model's too, not only the supervision
   linear probe          logistic regression on the same features
   trivial control       logistic regression on mean gradient and JPEG size only.
                         Anything the models score must be read against this: it
