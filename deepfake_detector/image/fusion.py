@@ -32,9 +32,9 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-import deep_features
-from detector import SIGNAL_NAMES, all_scores
-from patterns import all_patterns
+from deepfake_detector.image import deep_features
+from deepfake_detector.image.detector import SIGNAL_NAMES, all_scores
+from deepfake_detector.image.patterns import all_patterns
 
 # --------------------------------------------------------------------------- #
 # feature schema
@@ -253,8 +253,13 @@ class FusionModel:
 
     @classmethod
     def load(cls, path: str | Path) -> "FusionModel":
+        import sys
+
         import joblib
 
+        # The shipped pickle names this module by the path it had before it
+        # became part of a package.
+        sys.modules.setdefault("fusion", sys.modules[__name__])
         obj = joblib.load(path)
         if not isinstance(obj, cls):
             raise TypeError(f"{path} did not contain a FusionModel")

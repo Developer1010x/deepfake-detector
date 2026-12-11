@@ -20,7 +20,7 @@ import numpy as np
 import pytest
 from PIL import Image
 
-import explain
+from deepfake_detector.image import explain
 
 SAMPLE = Path(__file__).resolve().parent.parent / "samples" / "fake" / "alpha-dog.jpg"
 

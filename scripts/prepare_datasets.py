@@ -15,10 +15,10 @@ CIFAKE label convention (from the dataset card): 0 = FAKE, 1 = REAL.
 These folders feed `evaluate.py --real ... --fake ...` (image) and
 `evaluate_text.py --real ... --fake ...` (text).
 
-    python3 prepare_datasets.py                       # download + decode
-    python3 prepare_datasets.py --n-image 300 --n-text 300
-    python3 prepare_datasets.py --no-download         # decode already-present files
-    python3 prepare_datasets.py --hc3-file all.jsonl  # the full 73 MB HC3 split
+    python3 -m scripts.prepare_datasets                       # download + decode
+    python3 -m scripts.prepare_datasets --n-image 300 --n-text 300
+    python3 -m scripts.prepare_datasets --no-download         # decode already-present files
+    python3 -m scripts.prepare_datasets --hc3-file all.jsonl  # the full 73 MB HC3 split
 
 By default HC3 comes from the small ``open_qa`` split (~3 MB) rather than the
 73 MB ``all.jsonl``: it is the same human-vs-ChatGPT data and 300 samples per
@@ -34,8 +34,9 @@ import sys
 import urllib.error
 import urllib.request
 from pathlib import Path
+from deepfake_detector.paths import ROOT
 
-DS = Path(__file__).resolve().parent / "datasets"
+DS = ROOT / "datasets"
 
 # Hugging Face resolve URLs. Both are public; no token required.
 CIFAKE_REPO = "dragonintelligence/CIFAKE-image-dataset"

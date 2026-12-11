@@ -31,7 +31,7 @@ from pathlib import Path
 import numpy as np
 from PIL import ExifTags, Image
 
-from detector import _grayscale, _haar_dwt
+from deepfake_detector.image.detector import _grayscale, _haar_dwt
 
 # Lower-cased substrings to grep for in raw file bytes and metadata strings.
 AI_KEYWORDS = (

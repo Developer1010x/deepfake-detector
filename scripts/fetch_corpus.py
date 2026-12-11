@@ -6,7 +6,7 @@ labels, and it must not need deepfakes. This script fetches such a corpus from
 Lorem Picsum (which serves Unsplash photographs) by stable numeric id, so the
 same command reproduces the same corpus on any machine.
 
-    python3 fetch_corpus.py --n 160 --width 1024
+    python3 -m scripts.fetch_corpus --n 160 --width 1024
 
 Writes ``corpus/<id>.jpg`` plus ``corpus/manifest.json`` recording every photo's
 id, photographer and Unsplash page — the provenance the model card points at.
@@ -26,9 +26,9 @@ import sys
 import urllib.error
 import urllib.request
 from pathlib import Path
+from deepfake_detector.paths import ROOT
 
-HERE = Path(__file__).resolve().parent
-CORPUS_DIR = HERE / "corpus"
+CORPUS_DIR = ROOT / "corpus"
 
 LIST_URL = "https://picsum.photos/v2/list?page={page}&limit={limit}"
 IMAGE_URL = "https://picsum.photos/id/{id}/{w}/{h}"

@@ -1,0 +1,26 @@
+# systemd unit for a bare-metal Linux host. install.sh fills in @DIR@ and @USER@.
+[Unit]
+Description=Deepfake detector web app and API
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=@USER@
+WorkingDirectory=@DIR@
+Environment=TORCH_HOME=@DIR@/.cache/torch
+# Uncomment to choose a GPU, or to force the CPU:
+#Environment=DEEPFAKE_DEVICE=cuda:0
+# Loopback only: the app has no login, so put a TLS reverse proxy with
+# authentication in front. One worker, because each holds its own model copy in
+# GPU memory. No --preload: CUDA cannot be used after a fork.
+ExecStart=@DIR@/.venv/bin/gunicorn -b 127.0.0.1:8000 -w 1 --threads 4 -t 120 deepfake_detector.web.app:app
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=@DIR@/.cache
+
+[Install]
+WantedBy=multi-user.target

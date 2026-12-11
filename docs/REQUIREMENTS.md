@@ -36,21 +36,21 @@ estimate. It is a research baseline, not a proof of authenticity: see the
 
 | ID | Requirement | How it is checked |
 |---|---|---|
-| N1 | Runs on CPU only | By design: no GPU code. No automated check |
-| N2 | The signal code needs only NumPy and Pillow | `.github/workflows/ci.yml` installs only those and pytest. Its extra import-blocking step has no effect on Python 3.12 |
-| N3 | The same input gives the same score from any working directory | Paths resolve from the source tree (`pipeline.HERE`). No test |
+| N1 | Runs without a GPU, and uses an NVIDIA or Apple one if present | CI runs on CPU; `device.py` checks a GPU against the CPU. NVIDIA not yet run |
+| N2 | The signal code needs only NumPy and Pillow | `.github/workflows/ci.yml` installs only those and pytest. A second step blocks the heavy packages outright |
+| N3 | The same input gives the same score from any working directory | Paths resolve from the source tree (`paths.ROOT`). No test |
 | N4 | `batch` and single-image analysis agree | `tests/test_batch.py` |
 | N5 | Every file `batch` collects appears in its output, including unreadable ones | `tests/test_batch.py` |
 | N6 | Signal primitives are correct and bounded | `tests/test_dsp.py` |
 | N7 | Statistical watermark hints alone never override a verdict | `tests/test_watermark.py` |
 | N8 | Uploads are limited to 100 MB and listed extensions | `app.py` (`MAX_BYTES`, `ALLOWED_EXTS`). No test |
-| N9 | Shipped models load in a fresh install | **Not met** without pinning scikit-learn 1.8.0. No test |
+| N9 | Shipped models load in a fresh install | `requirements.txt` pins scikit-learn 1.8.0; `tests/test_models.py` |
 | N10 | Useful accuracy on real-world fakes | **Not met** for images (external AUC 0.329); not measured for audio or video |
 
 ## Environment
 
-- Python 3.11 or newer for the shipped models (CI also runs the tests on 3.10).
-- Packages in `requirements.txt`, with `scikit-learn==1.8.0`.
+- Python 3.11 or newer for the shipped models.
+- Packages in `requirements.txt`.
 - `ffmpeg` for non-WAV audio, video audio tracks and demo clip muxing.
 - Network access once, for about 45 MB of ResNet-18 weights; more for the optional
   corpus and dataset downloads.

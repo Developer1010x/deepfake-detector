@@ -31,8 +31,8 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from detector import JPEG_GHOST_QUALITIES, ela_map, jpeg_ghost_field
-from patterns import block_fft_field
+from deepfake_detector.image.detector import JPEG_GHOST_QUALITIES, ela_map, jpeg_ghost_field
+from deepfake_detector.image.patterns import block_fft_field
 
 #: Longest side of a rendered map, in pixels. Keeps the base64 payload small
 #: enough to sit inside a JSON response without a second round-trip.

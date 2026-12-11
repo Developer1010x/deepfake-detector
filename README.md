@@ -1,84 +1,138 @@
 # Deepfake Detector
 
-[![CI](https://github.com/Developer1010x/deepfake-detector/actions/workflows/ci.yml/badge.svg)](https://github.com/Developer1010x/deepfake-detector/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/License-MIT-2EA44F)](LICENSE) ![Python: NumPy DSP](https://img.shields.io/badge/Python-NumPy_DSP-3776AB?logo=python&logoColor=white) ![Runs on: CPU only](https://img.shields.io/badge/Runs_on-CPU_only-555555) [![IEEE CSITSS 2026: accepted](https://img.shields.io/badge/IEEE_CSITSS_2026-accepted-00629B)](https://sprajwallnarayana.vercel.app/#research)
+[![CI](https://github.com/Developer1010x/deepfake-detector/actions/workflows/ci.yml/badge.svg)](https://github.com/Developer1010x/deepfake-detector/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/License-MIT-2EA44F)](LICENSE) ![Python: NumPy DSP](https://img.shields.io/badge/Python-NumPy_DSP-3776AB?logo=python&logoColor=white) ![Runs on: CPU, NVIDIA or Apple GPU](https://img.shields.io/badge/Runs_on-CPU_%7C_NVIDIA_%7C_Apple-555555) [![IEEE CSITSS 2026: accepted](https://img.shields.io/badge/IEEE_CSITSS_2026-accepted-00629B)](https://sprajwallnarayana.vercel.app/#research)
 
-Label-free, CPU-only detection of synthetic media across four modalities: images,
-audio (synthetic or cloned voice), text (LLM-generated) and video.
+**Is this image, voice clip, video or piece of text real, or was it made by a machine?**
+This project estimates an answer, shows the measurements behind it, and says
+"inconclusive" when the evidence is weak.
 
-One method is instantiated per modality:
+Its research question is narrower: **can a detector be trained without ever being shown a
+labelled fake?** The answer so far is in [Results](#results), including where it fails.
 
-    unlabelled corpus -> benign pseudo-real + artifact-injected pseudo-fake
-                      -> interpretable forensic bank
-                      -> calibrated classifier, leave-source-out cross-validation
+![Where the signals fired on an AI-generated image](docs/screenshots/explanation_maps.png)
+*An AI-generated picture and three of the forensic maps drawn for it. Bright areas are
+where each signal found something unusual.*
 
-No labelled deepfakes are needed. The system manufactures its own supervision from
-an unlabelled corpus, with the aim of targeting artefact families rather than one
-generator's fingerprint. The hand-crafted signals are named, physically motivated
-measurements that are shown beside each result. They only partly explain a verdict:
-the image model also uses 64 principal components of frozen, ImageNet-pretrained
-ResNet-18 features, which have no such names.
+> **Do not rely on this to decide whether a real file is fake.** On the one external
+> image test so far the detector scored **0.329 AUC, worse than guessing**. Audio has never
+> been tested on recorded speech, and video has not been evaluated.
 
-> **Do not rely on this to decide whether a real file is fake.** Most figures below
-> measure how well the models separate edits that this code applied itself. The one
-> committed external image test scored **0.329 AUC, worse than chance**. Audio has
-> never been tested on recorded speech, and video has not been evaluated at all.
-> See [Results](#results).
+**Contents:** [Quick start](#quick-start) · [Reading a result](#reading-a-result) ·
+[How it works](#how-it-works) · [Results](#results) · [Limitations](#honest-limitations) ·
+[Repository layout](#repository-layout) · [Deployment and GPUs](#deployment-and-gpus) ·
+[Reproducing the results](#reproducing-the-results)
 
-## Install
+## Quick start
 
-    python3 -m venv .venv && source .venv/bin/activate     # Python 3.11 or newer
-    pip install -r requirements.txt "scikit-learn==1.8.0"
-    # ffmpeg is needed for non-WAV audio, video audio tracks and muxing demo clips:
-    #   sudo apt-get install ffmpeg
+Needs Python 3.11 or newer. Run every command from the repository root.
 
-The scikit-learn pin matters. `requirements.txt` does not pin versions, the shipped
-models were saved with scikit-learn 1.8.0, and under 1.10.0 none of the three loads.
-The tool then falls back to the fixed-weight combiners, and `cli.py text` does so
-without any warning. scikit-learn 1.8.0 needs Python 3.11 or newer.
+```bash
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
 
-The first image analysis with the learned model downloads about 45 MB of ResNet-18
-weights. With `DEEPFAKE_OFFLINE=1` and no cached weights, the fixed-weight
-combiner is used instead.
+python3 -m deepfake_detector image samples/fake/alpha-dog.jpg
+python3 -m deepfake_detector.web.app          # web page at http://127.0.0.1:5000
+```
 
-## Use
+The first image analysis downloads about 45 MB of network weights. `ffmpeg` is needed for
+video sound and for audio that is not WAV.
 
-    python3 cli.py image  samples/fake/alpha-dog.jpg
-    python3 cli.py audio  samples/demo/pseudo-fake-voice.wav
-    python3 cli.py text   samples/demo/pseudo-ai.txt
-    python3 cli.py video  clip.mp4 --every 12
-    python3 cli.py watermark samples/fake/alpha-dog.jpg
+| To check | Command (after `python3 -m deepfake_detector`) |
+|---|---|
+| An image | `image photo.jpg` |
+| An image, saving heat maps | `image photo.jpg --explain maps/` |
+| A voice recording | `audio clip.wav` |
+| A video, every 12th frame | `video clip.mp4 --every 12` |
+| Text, from a file or `-` for standard input | `text essay.txt` |
+| AI tags in a file's metadata | `watermark photo.jpg` |
+| A folder of images and audio, ranked | `batch DIR --csv ranked.csv` |
 
-    python3 cli.py image samples/fake/cat-astronaut.jpeg --explain /tmp/maps
-    python3 cli.py batch DIR --csv ranked.csv    # rank a folder of images and audio
-    HOST=127.0.0.1 python3 app.py                # web UI + JSON API on :5000
+## Reading a result
 
-`clip.mp4` stands for a video of your own. The web app has no authentication, and
-without `HOST` it listens on all network interfaces. Do not set `FLASK_DEBUG=1`
-together with a non-loopback `HOST`: that exposes the interactive debugger.
+```text
+$ python3 -m deepfake_detector image samples/fake/alpha-dog.jpg
+  fft        : 0.487
+  ela        : 0.774
+  benford    : 0.054
+  cfa        : 0.914        <- strongest: no trace of a camera's colour filter
+  ...
+  FUSION P(synthetic): 0.709  [fusion/gboost model]
+  watermark  : 0.150  -> no watermark detected
+  => possibly AI-generated  (confidence: medium)
+```
+
+- **The signals** at the top are individual measurements from 0 to 1, where higher looks
+  more synthetic. No single one is reliable.
+- **`P(synthetic)`** is the trained model's estimate after weighing everything. It is
+  calibrated only on this project's own training edits, so read it as a score, not as a
+  real-world probability.
+- **The verdict** turns that score into words:
+
+| Score | Verdict for an image |
+|---|---|
+| 0.38 or less | likely real |
+| between 0.38 and 0.62 | inconclusive |
+| 0.62 to 0.80 | possibly AI-generated |
+| 0.80 or more | likely AI-generated |
+
+A generator's name written in the file's own metadata overrides the score for images.
+Video verdicts never come out inconclusive.
 
 ## How it works
 
-| Modality | Signals | Self-supervision | Eval |
-|---|---|---|---|
-| Image | `detector.py` (7 statistics), `patterns.py`, `deep_features.py`, fused by `fusion.py` | `selfsup.py`, 5 artefact families | `evaluate.py` |
-| Audio | `audio_detect.py`, 8 voice-forensic signals | `audio_selfsup.py`: griffin-lim phase, mel over-smoothing, band-limit, harmonic comb, noise gate | `evaluate_audio.py` |
-| Text | `text_detect.py`, 8 LLM signals | `text_selfsup.py`: flattened burstiness, injected repetition, injected boilerplate, lexical smoothing, regularised punctuation | `evaluate_text.py` |
-| Video | per-frame image fusion + temporal instability + the separately scored audio track | inherited | none |
+### The idea: learn from damage, not from fakes
 
-Each trained model has a card at `models/*.meta.json` recording what it was fitted
-on, its sample counts and the library versions that pickled it. `pipeline` compares
-those versions on load for the image and audio models, not for the text model. A
-model that is present but cannot be loaded is reported with the real exception by
-the image and audio commands, `batch` (image model only) and the web app;
-`cli.py text` does not report it.
+Normally a detector is trained on thousands of known fakes. It then tends to recognise
+those particular generators and miss the next one. This project collects only ordinary
+material and makes both halves of the training set itself:
 
-**Abstention is deliberate.** For single images, audio and text, and in `batch`, a
-probability less than 0.12 from 0.5 is reported as
-`inconclusive - insufficient evidence`. A provenance marker in a file's metadata
-overrides this for images. Video verdicts, in both the CLI and the web app, never
-abstain, and only the web app applies the provenance override to video.
+```mermaid
+flowchart LR
+    A[Ordinary photos,<br/>no labels] --> B["Harmless edits<br/>(crop, brightness, save)"]
+    A --> C["Edits imitating a generator<br/>(upscaling, smoothing, blending)"]
+    B -->|labelled real| D[Measure<br/>forensic signals]
+    C -->|labelled fake| D
+    D --> E[Train a<br/>classifier]
+    E --> F[Score a<br/>new file]
+```
+
+The bet is that a model which spots those traces will spot real generators too, because
+they leave similar ones. This is called **self-supervision**. Whether the bet pays off is
+an empirical question, and for images the evidence so far says **it does not**.
+
+### What it looks for in an image
+
+A camera leaves physical traces that a generator has no reason to reproduce:
+
+| Signal | The question it asks |
+|---|---|
+| `fft` | Does fine detail fade with frequency as in a photo, or has upscaling distorted it? |
+| `cfa` | Is there a trace of the colour filter in front of a camera sensor? |
+| `noise` | Do neighbouring pixels' noise values follow each other suspiciously closely? |
+| `wavelet` | Do edges and flat areas mix in natural proportions? |
+| `ela`, `jpeg_ghost` | Were parts of the picture compressed differently from the rest? |
+| `benford` | Do the digits in the compression data follow the pattern natural data does? |
+
+Three pattern checks look for repeated spectral peaks, inconsistent regions and unusual
+texture. The image model combines all of these with 64 features from a pretrained
+**ResNet-18** network. Those are not human-readable, so the named signals explain a verdict
+only in part.
+
+### The other media
+
+| Media | What is measured | Imitation edits used for training |
+|---|---|---|
+| **Voice** | 8 signals, including pitch and loudness that are too steady, missing high frequencies and unnaturally clean pauses | Phase reconstruction, over-smoothing, band-limiting, harmonic comb, noise gate |
+| **Text** | 8 signals, including sentences of similar length, repeated phrases, narrow vocabulary and stock connectives | Evened-out sentences, repetition, boilerplate, simpler words, regular punctuation |
+| **Video** | Each frame scored as an image, how much that score jumps around, and the sound track | None of its own |
+
+Every signal is written from scratch in NumPy (text uses only the standard library), and
+the image and audio maths has property tests in `tests/test_dsp.py`.
 
 ## Results
+
+**AUC** is the chance that a random fake scores higher than a random real file: 1.0 is
+perfect, 0.5 is guessing, below 0.5 is backwards.
 
 | What was measured | AUC | Accuracy | What it means |
 |---|---|---|---|
@@ -108,45 +162,10 @@ Accuracy is at a threshold of 0.5, without abstention. How to read these:
 - **The fixed-weight fallbacks are weak.** On the pseudo-samples their AUC is 0.457
   (image), 0.455 (audio) and 0.663 (text), so the image and audio ones are below chance.
 
-Full tables are in `paper/`:
-
-- `paper/results.md`, `paper/results.json` — image
-- `paper/results_audio.md`, `paper/results_audio.json` — audio
-- `paper/results_text.md`, `paper/results_text.json` — text
-- `paper/figures/` — ROC, PR, calibration, confusion, per-artefact
-
-Regenerate (these **overwrite** `paper/`):
-
-    python3 fetch_corpus.py --n 160       # downloads the photograph corpus
-    python3 prepare_datasets.py           # downloads CIFAKE and HC3
-    python3 evaluate.py --patch 128 --real datasets/cifake/real --fake datasets/cifake/fake
-    python3 evaluate_audio.py
-    python3 evaluate_text.py --real datasets/hc3/human --fake datasets/hc3/ai
-
-The image command is inferred from the sample counts in `paper/results.json`. The
-audio tables and the text cross-validation tables reproduce exactly with
-scikit-learn 1.8.0; the image and HC3 figures have not been re-run for this README.
-
-To retrain the shipped models (these overwrite `models/`):
-
-    python3 train_selfsup.py --patch 0 --per-image 3    # after fetch_corpus.py
-    python3 train_audio.py
-    python3 train_text.py --per-source 8
-
-## Sample media
-
-`samples/fake/` and `samples/demo/` hold small stand-ins so every path can be run.
-The audio, text and video demo assets are **generated, not captured**, and each is
-labelled as a stand-in in `samples/demo/README.md`.
-
-**No personal media is shipped in this repository.** The video demo is built from a
-still you supply:
-
-    python3 make_demo_media.py --still /path/to/photo.jpg
-
-On the three images in `samples/fake/` the shipped model gives:
-`alpha-dog.jpg` 0.709 (possibly AI-generated), `cat-astronaut.jpeg` 0.607
-(inconclusive) and `portrait.jpeg` 0.316 (likely real, a miss).
+Full tables and figures are in [`paper/`](paper/). A benchmark against Stable Diffusion,
+SDXL, DALL-E 3 and Midjourney images is in [`scripts/benchmark.py`](scripts/benchmark.py),
+with a supervised CNN to compare against in [`scripts/finetune.py`](scripts/finetune.py).
+Neither has published results yet.
 
 ## Honest limitations
 
@@ -162,26 +181,97 @@ On the three images in `samples/fake/` the shipped model gives:
   0.28, so it is missed.
 - **Probabilities are calibrated on pseudo-samples only**, not on real-world data.
   Validate on a labelled benchmark before trusting this anywhere that matters.
-- **HEIC/HEIF works only in the web app**; `cli.py` does not register the decoder.
+- **Video accuracy has not been evaluated at all.**
+- **HEIC/HEIF works only in the web app**; the command line does not register the decoder.
 - **Model files are Python pickles.** Loading one can run arbitrary code, so only use
   `models/*.joblib` files that you trust.
 
-What this is: a readable baseline for studying forensic signals and label-free
-training. What it is not: a production authenticity guarantee, or a court-admissible
-verdict.
+## Repository layout
 
-## Documentation
+```text
+deepfake_detector/        the detector itself
+├── cli.py                command line
+├── pipeline.py           loads models, scores a file, decides the verdict
+├── batch.py              ranks a folder
+├── watermark.py          reads AI tags and metadata
+├── device.py             picks NVIDIA, Apple or CPU
+├── image/                signals, heat maps, ResNet features, fusion model
+├── audio/                voice signals and audio loading
+├── text/                 writing-style signals
+└── web/                  web page and JSON API
+scripts/                  everything run by hand
+├── fetch_*, prepare_*    download data
+├── train_*, finetune     train models
+└── evaluate*, benchmark  measure them
+models/                   trained models, each with a card saying how it was made
+paper/                    committed results and figures
+samples/                  small files to try; none contains personal media
+tests/                    automated tests
+deploy/                   bare-metal install and systemd service
+docs/                     design and requirements
+```
 
-- [Requirements](docs/REQUIREMENTS.md)
-- [Design](docs/DESIGN.md)
+More detail: [design and trade-offs](docs/DESIGN.md) · [requirements](docs/REQUIREMENTS.md) ·
+[sample files](samples/demo/README.md)
 
-## Tests
+## Deployment and GPUs
 
-    python3 -m pytest -q
+No containers are needed:
 
-57 tests (DSP primitives, explanation maps, watermark scan, batch triage). All pass
-with only NumPy, Pillow and pytest installed. They do not check that the shipped
-models load, or measure accuracy.
+```bash
+deploy/install.sh             # environment, hardware check, tests
+deploy/install.sh --service   # also a systemd service (Linux)
+```
+
+The device is chosen automatically: NVIDIA (CUDA), then Apple (MPS), then CPU. Set
+`DEEPFAKE_DEVICE=cuda:0` or `cpu` to choose. `python3 -m deepfake_detector.device` checks
+that a GPU gives the same answers as the CPU.
+
+Tested on an Apple M4. **The NVIDIA and systemd paths have not been run yet.**
+
+The web app has **no login**, so it accepts connections only from the same machine unless
+`HOST` is set. Put an authenticating proxy in front before exposing it, and never combine
+`FLASK_DEBUG=1` with a public `HOST`: that exposes an interactive debugger. `/healthz`
+returns an error if any model fails to load.
+
+`requirements.txt` pins scikit-learn 1.8.0 because the saved models do not load under
+1.10.0. Without a model the tool falls back, with an error message, to a much weaker fixed
+formula. `DEEPFAKE_OFFLINE=1` prevents the weight download, with the same effect on images
+if the weights are not already cached.
+
+## Reproducing the results
+
+These **overwrite** files in `paper/`:
+
+```bash
+python3 -m scripts.fetch_corpus --n 160       # photographs
+python3 -m scripts.prepare_datasets           # CIFAKE and HC3
+python3 -m scripts.evaluate --patch 128 --real datasets/cifake/real --fake datasets/cifake/fake
+python3 -m scripts.evaluate_audio
+python3 -m scripts.evaluate_text --real datasets/hc3/human --fake datasets/hc3/ai
+```
+
+The image command is inferred from the sample counts in `paper/results.json`. The audio
+tables and the text cross-validation tables reproduce exactly with scikit-learn 1.8.0; the
+image and HC3 figures have not been re-run.
+
+These **overwrite** the trained models:
+
+```bash
+python3 -m scripts.train_selfsup --patch 0 --per-image 3    # after fetch_corpus
+python3 -m scripts.train_audio
+python3 -m scripts.train_text --per-source 8
+```
+
+The real-generator benchmark writes only to `benchmark/`:
+
+```bash
+python3 -m scripts.benchmark --download       # about 1.1 GB
+python3 -m scripts.benchmark
+```
+
+Tests: `python3 -m pytest`. With only NumPy, Pillow and pytest installed the model tests are
+skipped; `REQUIRE_MODELS=1` makes them mandatory, as in CI.
 
 ## Licence
 

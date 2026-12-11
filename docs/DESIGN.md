@@ -52,7 +52,7 @@ above 0.5 flags the clip). It does not abstain.
 | Train on self-applied edits instead of labelled deepfakes | No labelled data needed | Learns those edits; transfer is unproven and failed on the external image set |
 | Hand-written signals in NumPy | Readable, testable, few dependencies | Weak alone, especially under fixed weights |
 | Add frozen ResNet-18 features to the image model | AUC 0.864 against 0.853 hand-crafted only, on pseudo-samples | Needs torch and a download; less explainable |
-| Fall back to fixed weights when a model cannot load | The tool still answers | The answer is much weaker, and for text on the command line the fallback is silent |
+| Fall back to fixed weights when a model cannot load | The tool still answers | The answer is much weaker, so every fallback is reported |
 | Abstain within 0.12 of 0.5 | Fewer forced calls | The margin is a fixed constant, not derived from an evaluation |
 | Only decodable provenance overrides a verdict | Statistical hints cannot cause confident false positives | Metadata can be stripped or forged |
 | Persist models with joblib | Simple | Pickles are tied to library versions and can run code when loaded |

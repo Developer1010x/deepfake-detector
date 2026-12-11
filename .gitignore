@@ -21,3 +21,6 @@ CLAUDE.md
 
 # downloaded training corpus (see fetch_corpus.py; manifest records provenance)
 corpus/
+
+# service model cache (deploy/install.sh)
+.cache/

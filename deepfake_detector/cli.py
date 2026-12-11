@@ -1,13 +1,13 @@
 """Unified CLI for every modality.
 
-    python3 cli.py image     PATH [--explain DIR]
-    python3 cli.py audio     PATH
-    python3 cli.py video     PATH [--every N]
-    python3 cli.py text      PATH | -
-    python3 cli.py watermark PATH
-    python3 cli.py batch     DIR  [--csv out.csv] [--top N]
+    python3 -m deepfake_detector image     PATH [--explain DIR]
+    python3 -m deepfake_detector audio     PATH
+    python3 -m deepfake_detector video     PATH [--every N]
+    python3 -m deepfake_detector text      PATH | -
+    python3 -m deepfake_detector watermark PATH
+    python3 -m deepfake_detector batch     DIR  [--csv out.csv] [--top N]
 
-Model artifacts resolve relative to the source tree (see ``pipeline.HERE``), so
+Model artifacts resolve relative to the source tree (see ``paths.ROOT``), so
 these work from any working directory. Probabilities within
 ``pipeline.INCONCLUSIVE_MARGIN`` of 0.5 are reported as *inconclusive* rather
 than forced into a real/synthetic call.
@@ -23,9 +23,9 @@ import cv2
 import numpy as np
 from PIL import Image
 
-from detector import SIGNAL_NAMES
-from pipeline import analyze_path, model_info
-from watermark import inspect as watermark_inspect
+from deepfake_detector.image.detector import SIGNAL_NAMES
+from deepfake_detector.pipeline import analyze_path, model_info
+from deepfake_detector.watermark import inspect as watermark_inspect
 
 
 def _print_watermark(w: dict) -> None:
@@ -51,7 +51,7 @@ def _print_watermark(w: dict) -> None:
 
 def _report_model_state(res: dict) -> None:
     """Print the learned-model line, distinguishing 'untrained' from 'broken'."""
-    from pipeline import MODEL_PATH
+    from deepfake_detector.pipeline import MODEL_PATH
 
     mi = model_info()
     if res["fusion_prob"] is not None and mi:
@@ -92,7 +92,7 @@ def analyze_image(path: Path, explain_dir: Path | None = None) -> int:
     if explain_dir is not None:
         from PIL import Image as _Image
 
-        from explain import save_explanations
+        from deepfake_detector.image.explain import save_explanations
 
         written = save_explanations(_Image.open(path), explain_dir)
         print(f"  explanation maps -> {', '.join(str(p) for p in written)}")
@@ -111,7 +111,7 @@ def analyze_video(path: Path, sample_every: int) -> int:
     total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
     print(f"{path.name}  ({total} frames, sampling every {sample_every})")
 
-    from pipeline import analyze_image
+    from deepfake_detector.pipeline import analyze_image
 
     probs: list[float] = []
     idx = 0
@@ -138,8 +138,8 @@ def analyze_video(path: Path, sample_every: int) -> int:
     print(f"\nvisual : P(synthetic) mean={avg:.3f}  temporal_std={temporal_std:.3f}")
 
     # Audio-track forensic analysis (synthetic-voice cue), fused with the visual.
-    from audio_io import extract_audio_from_video
-    from pipeline import analyze_audio as analyze_audio_wave
+    from deepfake_detector.audio.audio_io import extract_audio_from_video
+    from deepfake_detector.pipeline import analyze_audio as analyze_audio_wave
 
     audio_prob = None
     a = extract_audio_from_video(path)
@@ -170,14 +170,14 @@ def analyze_audio(path: Path) -> int:
     if not path.exists():
         print(f"file not found: {path}", file=sys.stderr)
         return 1
-    from pipeline import analyze_audio_path
+    from deepfake_detector.pipeline import analyze_audio_path
 
     res = analyze_audio_path(path)
     print(f"{path.name}")
     if "error" in res:
         print(f"  error: {res['error']}", file=sys.stderr)
         return 1
-    from audio_detect import SIGNAL_NAMES as A_SIGNALS
+    from deepfake_detector.audio.audio_detect import SIGNAL_NAMES as A_SIGNALS
     for name in A_SIGNALS:
         print(f"  {name:21s}: {res['signals'][name]:.3f}")
     print(f"  classical  : {res['classical_combined']:.3f}")
@@ -200,15 +200,19 @@ def analyze_text(path: Path) -> int:
     if text is None:
         print(f"file not found: {path}", file=sys.stderr)
         return 1
-    from pipeline import analyze_text as analyze_text_str
+    from deepfake_detector.pipeline import analyze_text as analyze_text_str
 
     res = analyze_text_str(text)
-    from text_detect import SIGNAL_NAMES as T_SIGNALS
+    from deepfake_detector.text.text_detect import SIGNAL_NAMES as T_SIGNALS
     label = "-" if str(path) == "-" else path.name
     print(f"{label}  ({len(text.split())} words)")
     for name in T_SIGNALS:
         print(f"  {name:20s}: {res['signals'][name]:.3f}")
-    print(f"  P(AI-generated): {res['prob_ai']:.3f}")
+    if res.get("model_error"):
+        print(f"  ERROR: models/text.joblib could not be used:\n"
+              f"         {res['model_error']}", file=sys.stderr)
+        print("  (falling back to the classical combiner)")
+    print(f"  P(AI-generated): {res['prob_ai']:.3f}  [{res['decision_source']}]")
     print(f"  => {res['final_verdict']}  (confidence: {res['final_confidence']})")
     return 0
 
@@ -216,8 +220,8 @@ def analyze_text(path: Path) -> int:
 def run_batch(root: Path, csv_path: str | None, top: int, recursive: bool,
               kinds: tuple[str, ...], limit: int, watermark: bool) -> int:
     """Rank a folder of unlabelled media by P(synthetic) — forensic triage."""
-    import batch as batch_mod
-    from pipeline import MODEL_PATH, load_model
+    from deepfake_detector import batch as batch_mod
+    from deepfake_detector.pipeline import MODEL_PATH, load_model
 
     if not root.exists():
         print(f"path not found: {root}", file=sys.stderr)
@@ -238,14 +242,14 @@ def run_batch(root: Path, csv_path: str | None, top: int, recursive: bool,
         print(f"model: {mi.get('mode', '?')}/{mi.get('classifier', '?')} "
               f"({MODEL_PATH.name}, n_train={mi.get('n_train', '?')})")
     else:
-        from pipeline import load_error
+        from deepfake_detector.pipeline import load_error
 
         err = load_error()
         print(f"model: none — using the training-free classical combiner"
               + (f"\n  ({err})" if err else ""))
 
     print(f"scanning {len(paths)} files under {root}"
-          + (f"  (+{skipped_video} video skipped — use `cli.py video`)"
+          + (f"  (+{skipped_video} video skipped — use the `video` command)"
              if skipped_video else ""))
 
     def progress(done: int, total: int, path: Path) -> None:
@@ -282,6 +286,7 @@ def analyze_watermark(path: Path) -> int:
 
 def main() -> int:
     p = argparse.ArgumentParser(
+        prog="python3 -m deepfake_detector",
         description="Label-free multimodal synthetic-media detector "
                     "(image / audio / video / text + watermark scan)"
     )
@@ -310,7 +315,7 @@ def main() -> int:
         "batch", help="rank a folder of unlabelled media by P(synthetic)",
         description="Forensic triage: score every image and audio file under "
                     "DIR and print them ranked, most synthetic first. Videos "
-                    "are counted but not scored (use `cli.py video`).")
+                    "are counted but not scored (use the `video` command).")
     pb.add_argument("path", type=Path, metavar="DIR")
     pb.add_argument("--csv", default=None, metavar="FILE",
                     help="write the full ranked table as CSV ('-' for stdout)")
