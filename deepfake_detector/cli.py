@@ -217,7 +217,8 @@ def analyze_text(path: Path) -> int:
     return 0
 
 
-def run_batch(root: Path, csv_path: str | None, top: int, recursive: bool,
+def run_batch(root: Path, csv_path: str | None, json_path: str | None,
+              top: int, recursive: bool,
               kinds: tuple[str, ...], limit: int, watermark: bool) -> int:
     """Rank a folder of unlabelled media by P(synthetic) — forensic triage."""
     from deepfake_detector import batch as batch_mod
@@ -271,6 +272,9 @@ def run_batch(root: Path, csv_path: str | None, top: int, recursive: bool,
         batch_mod.write_csv(rows, csv_path)
         if csv_path != "-":
             print(f"wrote {len(rows)} ranked rows to {csv_path}")
+    if json_path:
+        batch_mod.write_json(rows, json_path)
+        print(f"wrote {len(rows)} ranked rows to {json_path}")
     return 0
 
 
@@ -281,6 +285,27 @@ def analyze_watermark(path: Path) -> int:
     w = watermark_inspect(path)
     print(f"{path.name}")
     _print_watermark(w)
+    return 0
+
+
+def analyze_faces(path: Path) -> int:
+    if not path.exists():
+        print(f"file not found: {path}", file=sys.stderr)
+        return 1
+    from PIL import Image
+
+    from deepfake_detector.image.face import analyze
+
+    with Image.open(path) as img:
+        faces = analyze(img)
+    print(path.name)
+    if not faces:
+        print("  no face found")
+    for f in faces:
+        left, top, right, bottom = f["box"]
+        print(f"  face at ({left}, {top}) to ({right}, {bottom})  "
+              f"P(forged): {f['prob_forged']:.3f}")
+    print("  experimental: close to guessing on forgeries unlike its 2018 training data")
     return 0
 
 
@@ -308,6 +333,9 @@ def main() -> int:
     pt = sub.add_parser("text", help="AI/LLM-text analysis (FILE or - for stdin)")
     pt.add_argument("path", type=Path)
 
+    pf = sub.add_parser("face", help="experimental face-forgery score for each face in an image")
+    pf.add_argument("path", type=Path)
+
     pw = sub.add_parser("watermark", help="watermark / metadata scan only")
     pw.add_argument("path", type=Path)
 
@@ -319,6 +347,8 @@ def main() -> int:
     pb.add_argument("path", type=Path, metavar="DIR")
     pb.add_argument("--csv", default=None, metavar="FILE",
                     help="write the full ranked table as CSV ('-' for stdout)")
+    pb.add_argument("--json", default=None, metavar="FILE",
+                    help="write the full ranked table as JSON")
     pb.add_argument("--top", type=int, default=20,
                     help="rows to print (default 20; the CSV always has all)")
     pb.add_argument("--kind", choices=["image", "audio", "both"], default="both",
@@ -342,9 +372,11 @@ def main() -> int:
         return analyze_audio(args.path)
     if args.cmd == "text":
         return analyze_text(args.path)
+    if args.cmd == "face":
+        return analyze_faces(args.path)
     if args.cmd == "batch":
         kinds = (("image", "audio") if args.kind == "both" else (args.kind,))
-        return run_batch(args.path, args.csv, args.top,
+        return run_batch(args.path, args.csv, args.json, args.top,
                          recursive=not args.no_recursive, kinds=kinds,
                          limit=args.limit, watermark=not args.no_watermark)
     return analyze_watermark(args.path)

@@ -83,3 +83,24 @@ def test_gpu_requested_but_absent_is_an_error_not_a_silent_cpu_run(monkeypatch):
     with pytest.raises(RuntimeError, match="NVIDIA"):
         device.device()
     device.device.cache_clear()
+
+
+def test_face_model_matches_the_original_keras_network():
+    import torch
+
+    from deepfake_detector.image import face
+
+    # 0.83108 is what the published Keras weights give for a mid-grey image.
+    x = torch.full((1, 3, face.SIZE, face.SIZE), 0.5).to(next(face.load().parameters()).device)
+    with torch.inference_mode():
+        assert face.load()(x).item() == pytest.approx(0.83108, abs=1e-4)
+
+
+def test_faces_are_found_where_there_are_faces():
+    from PIL import Image
+
+    from deepfake_detector.image import face
+
+    found = face.analyze(Image.open(ROOT / "samples/fake/portrait.jpeg"))
+    assert len(found) == 1 and 0 <= found[0]["prob_forged"] <= 1
+    assert face.analyze(Image.new("RGB", (300, 200))) == []
